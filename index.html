@@ -425,6 +425,15 @@ select.cp-in{padding:4px 2px;}
 .presu-tabla tr.macro-row > td:first-child,.presu-tabla tr.total-row > td:first-child{background:var(--n-050);}
 .presu-tabla td:first-child{min-width:150px;}
 .presu-nota{font-size:12px;color:var(--n-500);margin:10px 0 0;}
+/* ---------- USUARIOS ---------- */
+.aviso-prueba{margin:0 0 16px;padding:10px 14px;border-radius:var(--r-sm);background:#FFF6E5;border:1px solid #F0D9A8;color:#6B4A0E;font-size:13px;line-height:1.4;}
+.aviso-prueba.err{background:#FBF2F1;border-color:#EDD5D3;color:#7E231E;}
+.us-tabla select{border:1px solid var(--n-300);border-radius:4px;padding:5px 6px;font-size:12.5px;background:var(--blanco);}
+.us-inactivo td{color:var(--n-500);}
+.us-switch{display:inline-flex;align-items:center;gap:7px;cursor:pointer;font-size:12.5px;}
+.us-switch input{width:17px;height:17px;accent-color:var(--verde);cursor:pointer;}
+.us-alta{display:flex;flex-wrap:wrap;align-items:flex-end;gap:12px;margin-top:18px;padding-top:16px;border-top:1px solid var(--n-100);}
+.us-alta .field{flex:1 1 180px;min-width:0;}
 :focus-visible{outline:2px solid var(--verde);outline-offset:2px;}
 @media (prefers-reduced-motion:reduce){*{transition:none !important;animation:none !important;}}
 </style>
@@ -927,6 +936,10 @@ select.cp-in{padding:4px 2px;}
         <div class="btn-row" style="margin-top:14px;"><button class="btn btn-primary" id="btn-guardar-cfgcert">Guardar</button></div>
       </div>
       <div class="panel">
+        <div class="panel-head"><div><div class="panel-title">Usuarios y permisos</div><p class="panel-sub">Quién puede entrar a la app y con qué perfil.</p></div></div>
+        <div class="table-wrap" id="panel-usuarios"></div>
+      </div>
+      <div class="panel">
         <div class="panel-head"><div><div class="panel-title">Percepciones cargadas como renglón</div><p class="panel-sub">Gastos cuyo concepto parece una percepción o un impuesto (IIBB, percepción IVA, Ganancias, impuestos internos). Al corregirlos, el monto pasa al campo que corresponde de los otros renglones de la misma factura y el renglón va a la papelera. El total y el IVA de la factura no cambian.</p></div></div>
         <div class="table-wrap" id="panel-perc"></div>
       </div>
@@ -1129,6 +1142,9 @@ select.cp-in{padding:4px 2px;}
    Versión 7.5 · Presupuesto: lo ejecutado separado en mano de obra y
    materiales (proyectado | ejecutado) con fila de gastos en rubros sin
    presupuesto. Certificados: concepto / comentario por renglón.
+   Versión 7.6 · Usuarios y perfiles: Administrador y Visor. El visor ve
+   los datos reales y puede usar la app, pero nada se guarda; se activa,
+   desactiva o quita desde Datos y configuración → Usuarios y permisos.
    ========================================================= */
 
 /* =========================================================
@@ -1146,7 +1162,7 @@ const CONFIG_FIREBASE = {
   appId: "1:812780435699:web:71052756d7f10c9552df86"
 };
 const CORREOS_AUTORIZADOS = ['juliomonti91@gmail.com','josemariamonti@gmail.com'];
-const NOMBRES_POR_CORREO = { 'juliomonti91@gmail.com':'Julio', 'josemariamonti@gmail.com':'Jose' };
+const NOMBRES_POR_CORREO = { 'juliomonti91@gmail.com':'Julio', 'josemariamonti@gmail.com':'Jose' };   // administradores fijos
 
 /* ---------- CONFIGURACIÓN DEL PROYECTO ---------- */
 const PROYECTO = { nombre:'Río Colorado', unidades:4, superficie:414, desarrolladora:'Magna Desarrollos' };
@@ -1238,6 +1254,7 @@ const MESES = ['ene','feb','mar','abr','may','jun','jul','ago','sep','oct','nov'
 /* ---------- SESIÓN ---------- */
 let USUARIO = null;          // {nombre, correo, foto}
 let MODO_NUBE = false;       // true si Firestore está activo
+let MODO_PRUEBA = false;     // perfil Visor: nada se escribe en la nube
 let FB = null;               // API de Firebase inyectada por el módulo
 
 /* ---------- ALMACENAMIENTO LOCAL SEGURO ---------- */
@@ -1274,7 +1291,7 @@ function totalActualizadoGasto(g,hastaISO){ return (g.montoUSD||0)+interesGasto(
 
 const Store = {
   gastos:[], presupuesto:[], aportes:[], compromisos:{}, proveedores:[], abaucan:[], ivamov:[], papelera:[], config:Object.assign({},CFG_DEFECTO),
-  backup:{}, items:[], certificados:[], numeracion:{},
+  backup:{}, items:[], certificados:[], numeracion:{}, usuarios:[],
   /* config/backup: fecha del último respaldo y configuración, compartida entre dispositivos */
   guardarBackup(){ if(MODO_NUBE&&FB) return FB.guardarDoc('config','backup',this.backup); return Promise.resolve(); },
   guardarIvaMov(m){ if(m.id){ const i=this.ivamov.findIndex(x=>x.id===m.id); if(i>=0){ this.ivamov[i]=m; this._sync('ivamov',m); return m; } }
@@ -3520,7 +3537,7 @@ function exportarExcel(){
    Todo corre en el navegador: no hay servidor ni costo. */
 const RESPALDO_FORMATO='magna-rio-colorado';
 const RESPALDO_VERSION=2;
-const APP_VERSION='7.5';
+const APP_VERSION='7.6';
 const RESPALDO_CORREO='juliomonti91@gmail.com';   // solo esta cuenta respalda en Drive
 const RESPALDO_CARPETA='RioColorado';
 const RESPALDO_PREFIJO='Rio_Colorado_respaldo_';
@@ -5152,6 +5169,7 @@ const SUBVISTAS={
       const tops=sec.querySelectorAll(':scope > .topbar'); if(tops.length>1) tops[1].remove(); } },
   abaucan:{ fijos:[':scope > .aviso','#kpi-abaucan'], tabs:[ ['comparacion','Comparación',['T:Costo por m²: Abaucán contra Río Colorado','T:Lectura de la comparación']], ['cargar','Cargar rubros de Abaucán',['T:Cargar un rubro de Abaucán']] ] },
   datos:{ tabs:[ ['config','Configuración',['T:Clave de la API de Claude',{par:['T:Tasa de interés en dólares','T:Honorarios de dirección y gerenciamiento']},'T:Cómputo y certificados','T:Cotización de referencia']],
+    ['usuarios','Usuarios y permisos',['T:Usuarios y permisos']],
     ['respaldo','Respaldo',['T:Respaldo en Google Drive','T:Exportar']],
     ['importar','Importar',['T:Importar gastos',{par:['T:Presupuesto por Excel','T:Abaucán por Excel']}]],
     ['correcciones','Correcciones',['T:Percepciones cargadas como renglón']],
@@ -5200,6 +5218,117 @@ function actualizarContadoresSub(){
   pon('datos:papelera',(Store.papelera||[]).length);
   pon('datos:correcciones',typeof candidatosPerc==='function'?candidatosPerc().length:0);
   pon('computo:items',Store.items.filter(i=>i.activo!==false).length);
+}
+
+/* ---------- USUARIOS Y PERFILES (v7.6) ----------
+   Administrador: hace todo (Julio y Jose quedan fijos y no se pueden quitar).
+   Visor: ve los datos reales (leídos una vez) y puede usar la app, pero nada se guarda.
+   Los usuarios viven en Firestore (proyectos/rio-colorado/usuarios/{correo}) y se
+   administran desde Datos y configuración → Usuarios y permisos. */
+const PERFILES={ administrador:'Administrador', visor:'Visor (prueba)' };
+const USUARIOS_INICIALES=[{ correo:'bautistacorral1@gmail.com', nombre:'Bautista', perfil:'visor', activo:true }];
+let PERFIL='administrador';
+const esAdminFijo=c=>CORREOS_AUTORIZADOS.indexOf(String(c||'').toLowerCase())>=0;
+function puedeAdministrar(){ return MODO_NUBE&&!MODO_PRUEBA&&PERFIL==='administrador'; }
+
+/* ---- Entrada según el perfil ---- */
+function rechazarCuenta(texto){
+  const m=document.getElementById('login-msg'); m.className='login-msg err'; m.textContent=texto;
+  mostrarLoginNormal(); FB.salir();
+}
+function entrarComoAdmin(u,correo,nombre){
+  PERFIL='administrador'; MODO_PRUEBA=false; MODO_NUBE=true;
+  entrar({ nombre:nombre||NOMBRES_POR_CORREO[correo]||u.displayName||correo, correo, foto:u.photoURL||'' });
+  FB.escuchar(Store,()=>renderTodo());
+  if(!arrancarApp.retomado){ arrancarApp.retomado=true; retomarVueltaDeGoogle(); }
+}
+function resolverPerfil(u,correo){
+  if(esAdminFijo(correo)){ entrarComoAdmin(u,correo); return; }
+  FB.leerUsuario(correo).then(us=>{
+    if(!us) return rechazarCuenta('La cuenta '+correo+' no está autorizada para este proyecto.');
+    if(us.activo===false) return rechazarCuenta('El acceso de '+correo+' está desactivado.');
+    if(us.perfil==='administrador') return entrarComoAdmin(u,correo,us.nombre);
+    if(us.perfil==='visor') return entrarEnModoPrueba(u,correo,us);
+    rechazarCuenta('La cuenta '+correo+' no tiene un perfil válido.');
+  }).catch(e=>rechazarCuenta(e&&e.code==='permission-denied'
+    ?'La cuenta '+correo+' todavía no tiene acceso (falta actualizar las reglas de Firestore).'
+    :'No se pudo verificar el acceso: '+(e.message||e)));
+}
+/* Modo prueba: los datos se leen una sola vez y se trabaja en memoria (como el modo local). */
+function entrarEnModoPrueba(u,correo,us){
+  PERFIL='visor'; MODO_PRUEBA=true; MODO_NUBE=false;
+  if(entrarEnModoPrueba.hecho) return; entrarEnModoPrueba.hecho=true;
+  entrar({ nombre:(us&&us.nombre)||NOMBRES_POR_CORREO[correo]||u.displayName||correo, correo, foto:u.photoURL||'' });
+  const band=document.createElement('div'); band.className='aviso-prueba'; band.id='aviso-prueba';
+  band.innerHTML='<strong>Modo prueba.</strong> Podés usar todo, pero nada de lo que cargues o cambies se guarda: al recargar la página vuelve a los datos reales.';
+  const main=document.querySelector('main.content'); main.insertBefore(band,main.firstChild);
+  const small=document.querySelector('#user-box .nom small'); if(small) small.textContent='Visor · los cambios no se guardan';
+  document.querySelectorAll('.subtab[data-sub="usuarios"]').forEach(b=>b.style.display='none');
+  FB.leerUnaVez(Store).then(()=>{ renderTodo(); toast('Modo prueba: los cambios no se guardan'); })
+    .catch(e=>{ band.classList.add('err'); band.innerHTML='<strong>No se pudieron leer los datos.</strong> '+esc(e&&e.code==='permission-denied'?'La cuenta todavía no tiene permiso de lectura en Firestore.':(e.message||String(e))); });
+  /* si un administrador lo desactiva o lo quita, sale en el momento */
+  FB.escucharUsuario(correo,v=>{ if(!v||v.activo===false||v.perfil!=='visor') expulsar('Tu acceso a la app fue desactivado.'); });
+}
+function expulsar(texto){
+  try{ sessionStorage.setItem('rc-login-msg',texto); }catch(e){}
+  Object.keys(Store).forEach(k=>{ if(Array.isArray(Store[k])) Store[k]=[]; });
+  document.getElementById('app').classList.add('oculto');
+  Promise.resolve(FB&&FB.salir&&FB.salir()).catch(()=>{}).then(()=>location.reload());
+}
+function mensajeLoginGuardado(){
+  let t=''; try{ t=sessionStorage.getItem('rc-login-msg')||''; sessionStorage.removeItem('rc-login-msg'); }catch(e){}
+  if(t){ const m=document.getElementById('login-msg'); if(m){ m.className='login-msg err'; m.textContent=t; } }
+}
+
+/* ---- Alta inicial: la primera vez que entra un administrador se crea a Bautista como Visor ---- */
+let USUARIOS_INICIADOS=false;
+function revisarUsuariosIniciales(){
+  if(USUARIOS_INICIADOS||!puedeAdministrar()) return;
+  const L=Store._listo||{}; if(!L.usuarios||!L.general) return;
+  USUARIOS_INICIADOS=true;
+  if(Store.config.usuariosIniciados) return;
+  const ahora=new Date().toISOString(), quien=USUARIO?USUARIO.nombre:'—';
+  const faltan=USUARIOS_INICIALES.filter(x=>!Store.usuarios.some(u=>u.correo===x.correo));
+  Promise.all(faltan.map(x=>FB.guardarUsuario(Object.assign({},x,{creadoPor:quien,creadoEn:ahora}))))
+    .then(()=>{ Store.config.usuariosIniciados=true; Store.guardarConfig(); })
+    .catch(e=>console.warn('Alta inicial de usuarios',e));
+}
+
+/* ---- Pestaña "Usuarios y permisos" ---- */
+function renderUsuarios(){
+  const cont=document.getElementById('panel-usuarios'); if(!cont) return;
+  if(!puedeAdministrar()){ cont.innerHTML='<div class="empty" style="padding:18px;"><strong>Solo para administradores</strong>Los usuarios se administran con la cuenta de Julio o de Jose.</div>'; return; }
+  const foco=document.activeElement; if(foco&&cont.contains(foco)&&foco.tagName==='INPUT') return;
+  const fijos=CORREOS_AUTORIZADOS.map(c=>({correo:c,nombre:NOMBRES_POR_CORREO[c]||c,perfil:'administrador',activo:true,fijo:true}));
+  const lista=fijos.concat(Store.usuarios.filter(u=>!esAdminFijo(u.correo)).slice().sort((a,b)=>String(a.nombre||a.correo).localeCompare(String(b.nombre||b.correo),'es')));
+  let h='<table class="us-tabla"><thead><tr><th>Nombre</th><th>Correo</th><th>Perfil</th><th>Activo</th><th></th></tr></thead><tbody>';
+  lista.forEach(u=>{ const id=esc(u.correo);
+    h+='<tr class="'+(u.activo===false?'us-inactivo':'')+'"><td style="font-weight:600;">'+esc(u.nombre||'—')+'</td><td>'+esc(u.correo)+'</td>'
+      +'<td>'+(u.fijo?'<span class="tag verde">Administrador</span> <span class="tag">fijo</span>'
+        :'<select data-usperfil="'+id+'">'+Object.keys(PERFILES).map(p=>'<option value="'+p+'"'+(p===u.perfil?' selected':'')+'>'+PERFILES[p]+'</option>').join('')+'</select>')+'</td>'
+      +'<td>'+(u.fijo?'Sí':'<label class="us-switch"><input type="checkbox" data-usactivo="'+id+'"'+(u.activo!==false?' checked':'')+'><span>'+(u.activo!==false?'Activo':'Desactivado')+'</span></label>')+'</td>'
+      +'<td style="text-align:right;">'+(u.fijo?'':'<button type="button" class="btn btn-ghost btn-sm" data-usquitar="'+id+'" data-paso="0" style="color:#9E2B25;">Quitar</button>')+'</td></tr>'; });
+  h+='</tbody></table>'
+    +'<div class="us-alta"><div class="field"><label for="us-nombre">Nombre</label><input type="text" id="us-nombre" placeholder="Ej. Bautista"></div>'
+    +'<div class="field"><label for="us-correo">Correo de Google</label><input type="email" id="us-correo" placeholder="nombre@gmail.com"></div>'
+    +'<div class="field"><label for="us-perfil">Perfil</label><select id="us-perfil">'+Object.keys(PERFILES).map(p=>'<option value="'+p+'"'+(p==='visor'?' selected':'')+'>'+PERFILES[p]+'</option>').join('')+'</select></div>'
+    +'<button type="button" class="btn btn-primary" id="us-agregar">Agregar usuario</button></div>'
+    +'<p class="panel-sub" style="margin-top:12px;"><strong>Visor:</strong> ve todos los datos y puede usar la app, pero nada de lo que hace se guarda. <strong>Administrador:</strong> hace todo. Al desactivar a alguien, sale de la app en el momento.</p>';
+  cont.innerHTML=h;
+  const guardar=(u,texto)=>FB.guardarUsuario(Object.assign({},u,{actualizadoPor:USUARIO.nombre,actualizadoEn:new Date().toISOString()}))
+    .then(()=>toast(texto)).catch(e=>toast('No se pudo guardar: '+e.message,true));
+  const de=c=>Object.assign({},Store.usuarios.find(x=>x.correo===c));
+  cont.querySelectorAll('[data-usperfil]').forEach(s=>s.addEventListener('change',()=>{ const u=de(s.dataset.usperfil); u.perfil=s.value; guardar(u,'Perfil de '+(u.nombre||u.correo)+': '+PERFILES[s.value]); }));
+  cont.querySelectorAll('[data-usactivo]').forEach(c=>c.addEventListener('change',()=>{ const u=de(c.dataset.usactivo); u.activo=c.checked; guardar(u,(u.nombre||u.correo)+(c.checked?' activado':' desactivado: ya no puede entrar')); }));
+  cont.querySelectorAll('[data-usquitar]').forEach(b=>b.addEventListener('click',()=>confirmarBorrado(b,()=>{ const u=de(b.dataset.usquitar);
+    FB.borrarUsuario(u.correo).then(()=>toast((u.nombre||u.correo)+' ya no tiene acceso')).catch(e=>toast('No se pudo quitar: '+e.message,true)); })));
+  document.getElementById('us-agregar').addEventListener('click',()=>{
+    const correo=document.getElementById('us-correo').value.trim().toLowerCase(), nombre=document.getElementById('us-nombre').value.trim(), perfil=document.getElementById('us-perfil').value;
+    if(!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(correo)){ toast('Poné un correo válido',true); return; }
+    if(esAdminFijo(correo)||Store.usuarios.some(x=>x.correo===correo)){ toast('Ese correo ya está en la lista',true); return; }
+    guardar({correo,nombre:nombre||correo.split('@')[0],perfil,activo:true,creadoPor:USUARIO.nombre,creadoEn:new Date().toISOString()},'Usuario agregado: '+correo);
+    document.getElementById('us-correo').value=''; document.getElementById('us-nombre').value='';
+  });
 }
 
 /* ---------- PLANTILLAS Y CARGA MASIVA ---------- */
@@ -5347,7 +5476,7 @@ function irA(v,sub){ if(!puedeSalirDeVista(v)) return; if(sub) mostrarSub(v,sub)
 function renderTodo(){ invalidarAvance(); actualizarProveedores(); renderDashboard(); renderMacro(); renderSocios(); renderMarcaton(); renderTablaGastos(); renderPresupuesto();
   renderProveedoresABM(); renderAvisoLineaBase(); renderDesvioLineaBase(); renderCurva(); renderAnalisis(); renderIVA(); renderProyeccion(); renderAbaucan();
   renderFinanciero(); renderFinSocios(); renderFinMatriz(); renderPapelera(); renderAvisoHonorarios(); renderEstadoTasa(); volcarConfig(); renderEstadoDolar(); renderEstadoIA(); renderEstadoFirebase();
-  renderAvisoRespaldo(); renderPanelRespaldo(); renderComputo(); renderCertificados(); renderCfgCertificados(); avisoCertGasto(); renderPanelPerc(); actualizarContadoresSub(); revisarNumeracion(); }
+  renderAvisoRespaldo(); renderPanelRespaldo(); renderComputo(); renderCertificados(); renderCfgCertificados(); avisoCertGasto(); renderPanelPerc(); renderUsuarios(); actualizarContadoresSub(); revisarNumeracion(); revisarUsuariosIniciales(); }
 
 /* ---------- ARRANQUE ---------- */
 function armarUI(){
@@ -5604,7 +5733,7 @@ function armarUI(){
   document.getElementById('file-abaucan').addEventListener('change',e=>{ if(e.target.files[0]) importarAbaucan(e.target.files[0]); e.target.value=''; });
   document.getElementById('btn-salir').addEventListener('click',()=>{ if(FB&&FB.salir) FB.salir(); });
 
-  window.addEventListener('beforeunload',e=>{ if(!MODO_NUBE&&(Store.gastos.length||Store.presupuesto.length||Store.aportes.length)){ e.preventDefault(); e.returnValue=''; } });
+  window.addEventListener('beforeunload',e=>{ if(!MODO_NUBE&&!MODO_PRUEBA&&(Store.gastos.length||Store.presupuesto.length||Store.aportes.length)){ e.preventDefault(); e.returnValue=''; } });
 
   armarSubvistas(); armarComputoYCertificados();
   limpiarFormGasto(); limpiarFormPresu(); limpiarFormAporte(); limpiarFactura(); cargarClave(); registrarManifiesto(); renderTodo();
@@ -5654,7 +5783,7 @@ function arrancarApp(fb){
   });
   /* Mientras Firebase resuelve si hay sesión guardada mostramos "Reconectando".
      Si a los pocos segundos no hubo respuesta, recién ahí ofrecemos el botón. */
-  mostrarReconectando();
+  mostrarReconectando(); mensajeLoginGuardado();
   let resuelto=false;
   const plazo=setTimeout(()=>{ if(!resuelto) mostrarLoginNormal(); },2500);
   FB.observar(u=>{
@@ -5662,15 +5791,7 @@ function arrancarApp(fb){
     if(!u){ document.getElementById('app').classList.add('oculto');
       document.getElementById('login').classList.remove('oculto'); mostrarLoginNormal(); USUARIO=null; return; }
     const correo=(u.email||'').toLowerCase();
-    if(CORREOS_AUTORIZADOS.indexOf(correo)===-1){
-      const m=document.getElementById('login-msg'); m.className='login-msg err';
-      m.textContent='La cuenta '+correo+' no está autorizada para este proyecto.';
-      mostrarLoginNormal(); FB.salir(); return;
-    }
-    MODO_NUBE=true;
-    entrar({ nombre:NOMBRES_POR_CORREO[correo]||u.displayName||correo, correo, foto:u.photoURL||'' });
-    FB.escuchar(Store,()=>renderTodo());
-    if(!arrancarApp.retomado){ arrancarApp.retomado=true; retomarVueltaDeGoogle(); }
+    resolverPerfil(u,correo);
   });
 }
 window.arrancarApp = arrancarApp;
@@ -5717,6 +5838,7 @@ window.arrancarApp = arrancarApp;
         resultadoRedirect,
         /* Escritura en lotes: o se guarda todo el lote o nada. */
         async guardarLote(ops){
+          if(MODO_PRUEBA) return;
           for(let i=0;i<ops.length;i+=400){
             const b=fsMod.writeBatch(db);
             ops.slice(i,i+400).forEach(o=>{ const ref=fsMod.doc(db,RAIZ+'/'+o.col,o.id);
@@ -5728,14 +5850,32 @@ window.arrancarApp = arrancarApp;
         salir(){ return authMod.signOut(auth); },
         observar(cb){ authMod.onAuthStateChanged(auth,cb); },
 
-        async guardar(col,obj,borrar){
+        async guardar(col,obj,borrar){ if(MODO_PRUEBA) return;
           const ref=fsMod.doc(db,RAIZ+'/'+col,obj.id);
           if(borrar) return fsMod.deleteDoc(ref);
           const limpio=JSON.parse(JSON.stringify(obj));
           return fsMod.setDoc(ref,limpio);
         },
-        async guardarDoc(col,id,datos){ return fsMod.setDoc(fsMod.doc(db,RAIZ+'/'+col,id),JSON.parse(JSON.stringify(datos))); },
+        async guardarDoc(col,id,datos){ if(MODO_PRUEBA) return; return fsMod.setDoc(fsMod.doc(db,RAIZ+'/'+col,id),JSON.parse(JSON.stringify(datos))); },
 
+        /* Usuarios: cada cuenta puede leer su propio documento (para saber su perfil) */
+        async leerUsuario(correo){ const d=await fsMod.getDoc(fsMod.doc(db,RAIZ+'/usuarios',correo)); return d.exists()?Object.assign({correo},d.data()):null; },
+        escucharUsuario(correo,cb){ return fsMod.onSnapshot(fsMod.doc(db,RAIZ+'/usuarios',correo),d=>cb(d.exists()?d.data():null),()=>cb(null)); },
+        async guardarUsuario(u){ if(MODO_PRUEBA) return; const d=JSON.parse(JSON.stringify(u)); return fsMod.setDoc(fsMod.doc(db,RAIZ+'/usuarios',u.correo),d); },
+        async borrarUsuario(correo){ if(MODO_PRUEBA) return; return fsMod.deleteDoc(fsMod.doc(db,RAIZ+'/usuarios',correo)); },
+        /* Lectura única (perfil Visor): mismos datos que escuchar(), sin quedar conectado */
+        async leerUnaVez(Store){
+          for(const col of COLS){
+            const snap=await fsMod.getDocs(fsMod.collection(db,RAIZ+'/'+col));
+            Store[col]=snap.docs.map(d=>Object.assign({id:d.id},d.data())); (Store._listo=Store._listo||{})[col]=true;
+          }
+          const doc=id=>fsMod.getDoc(fsMod.doc(db,RAIZ+'/config',id));
+          const comp=await doc('compromisos'); Store.compromisos=(comp.exists()&&comp.data().valores)||{};
+          const gen=await doc('general'); if(gen.exists()) Store.config=Object.assign(Store.config||{},gen.data());
+          const num=await doc('numeracion'); Store.numeracion=num.exists()?num.data():{}; Store._listo.numeracion=true;
+          const bk=await doc('backup'); Store.backup=bk.exists()?bk.data():{};
+          const est=await doc('estructura'); if(est.exists()&&est.data().macrorubros) aplicarEstructura(est.data().macrorubros);
+        },
         escuchar(Store,alCambiar){
           COLS.forEach(col=>{
             fsMod.onSnapshot(fsMod.collection(db,RAIZ+'/'+col),snap=>{
@@ -5748,8 +5888,11 @@ window.arrancarApp = arrancarApp;
             Store.compromisos=(d.exists()&&d.data().valores)||{}; alCambiar();
           },()=>{});
           fsMod.onSnapshot(fsMod.doc(db,RAIZ+'/config','general'),d=>{
-            if(d.exists()) Store.config=Object.assign(Store.config||{},d.data()); alCambiar();
+            if(d.exists()) Store.config=Object.assign(Store.config||{},d.data()); (Store._listo=Store._listo||{}).general=true; alCambiar();
           },()=>{});
+          fsMod.onSnapshot(fsMod.collection(db,RAIZ+'/usuarios'),snap=>{
+            Store.usuarios=snap.docs.map(d=>Object.assign({correo:d.id},d.data())); (Store._listo=Store._listo||{}).usuarios=true; alCambiar();
+          },err=>console.warn('Usuarios',err));
           fsMod.onSnapshot(fsMod.doc(db,RAIZ+'/config','numeracion'),d=>{
             Store.numeracion=d.exists()?d.data():{}; (Store._listo=Store._listo||{}).numeracion=true; alCambiar();
           },()=>{});
