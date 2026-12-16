@@ -1,0 +1,615 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Avance de obra 3D — Dúplex Río Colorado</title>
+<meta name="claude:search" content="Visor 3D de avance físico de obra de un complejo de dúplex. Se carga el porcentaje de avance de cada ítem de la estructura (bases, columnas, vigas, losas, muros, estructura metálica) y los elementos ejecutados pasan de transparentes a color sólido. Tiene capas que se prenden y apagan y permite marcar elementos sueltos con un clic. Similar a un modelo BIM 4D liviano.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Inter+Tight:wght@600;700&family=Inter:wght@400;500;600&display=swap" rel="stylesheet">
+<style>
+:root{color-scheme:light dark;--bg:light-dark(#ffffff,#121614);--ink:light-dark(#14201c,#e8efe9);--mut:light-dark(#5d6b66,#9aa8a2);--line:light-dark(#dfe5e2,#2a332f);--top:#00463c;--lime:#e6f5c8;--coral:#ff6f59;--panel:light-dark(#f6f8f7,#181e1b)}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+html,body{height:100%}
+body{margin:0;background:var(--bg);color:var(--ink);font:15px/1.5 Inter,system-ui,sans-serif;overflow:hidden;display:flex;flex-direction:column}
+button,input{font:inherit;color:inherit}
+@media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
+</style>
+</head>
+<body>
+<style>
+header{background:var(--top);color:#fff;padding:12px 18px;display:flex;align-items:center;gap:18px;flex-wrap:wrap}
+header h1{font:700 22px/1.1 "Inter Tight",sans-serif;margin:0;flex:1 1 260px}
+header h1 small{display:block;font:500 13px Inter,sans-serif;color:var(--lime);opacity:.85;margin-top:3px}
+.kpi{display:flex;align-items:baseline;gap:8px}
+.kpi b{font:700 26px/1 "Inter Tight",sans-serif;color:var(--lime)}
+.kpi span{font-size:13px;color:#cfe3da;max-width:9em;line-height:1.2}
+#gbar{height:6px;background:#0b5c50;flex:1 1 100%;border-radius:3px;overflow:hidden}
+#gbar i{display:block;height:100%;background:var(--lime);width:0;transition:width .4s}
+</style>
+<header>
+  <h1>Avance de obra — Dúplex Río Colorado<small>Estructura CYPECAD · arquitectura completa desde SketchUp</small></h1>
+  <div class="kpi"><b id="gpct">–</b><span>estructura (por volumen)</span></div><div class="kpi"><b id="mpct">–</b><span>mampostería (por volumen)</span></div><div class="kpi"><b id="cpct">–</b><span>cubierta (por chapas)</span></div><div class="kpi"><b id="apct">–</b><span>terminaciones (por elementos)</span></div>
+  <div id="gbar"><i></i></div>
+</header>
+
+<style>
+#cutbar,#measbar{position:absolute;right:12px;top:62px;width:320px;max-width:calc(100% - 24px);background:var(--bg);border:1px solid var(--line);border-radius:10px;padding:10px 12px;box-shadow:0 6px 20px #0002;max-height:calc(100% - 80px);overflow:auto}
+#cutbar[hidden],#measbar[hidden]{display:none}
+#cutbar .cr{border-top:1px solid var(--line);padding:6px 0 2px}
+#cutbar .cr:first-of-type{border-top:0}
+#cutbar .ch{display:flex;align-items:center;justify-content:space-between;gap:8px;font-size:13px}
+#cutbar .cb{border:1px solid var(--line);background:var(--panel);border-radius:7px;min-height:32px;padding:4px 10px;cursor:pointer;font-size:13px;flex:1;text-align:left}
+#cutbar .cb[aria-pressed=true]{background:#ff6f59;color:#fff;border-color:#ff6f59}
+#cutbar b,#measbar b{color:var(--coral);white-space:nowrap}
+#cutbar input{width:100%;accent-color:#ff6f59;height:26px}
+#cutbar .cr:not(.on) input{opacity:.35}
+#cutbar .pr,#measbar .pr{display:flex;gap:6px;margin:4px 0 2px}
+#cutbar .pr button,#measbar .pr button{flex:1;border:1px solid var(--line);background:var(--panel);border-radius:7px;min-height:32px;cursor:pointer;font-size:13px}
+#measbar p{margin:0 0 6px;font-size:13px;line-height:1.4}
+.mlab{position:absolute;transform:translate(-50%,-130%);background:#ff6f59;color:#fff;font:600 12px/1.2 Inter,system-ui,sans-serif;padding:3px 6px;border-radius:6px;pointer-events:none;white-space:nowrap;box-shadow:0 2px 6px #0003}
+@media(max-width:900px){#cutbar,#measbar{left:8px;right:8px;top:auto;width:auto;bottom:62px;max-height:45%}}
+</style>
+<style>
+main{flex:1;display:grid;grid-template-columns:minmax(0,1fr) 380px;min-height:0}
+#view{position:relative;min-height:0;background:light-dark(#eef2f0,#0e1211)}
+#view canvas{display:block;width:100%;height:100%;touch-action:none}
+#load{position:absolute;inset:0;display:grid;place-items:center;color:var(--mut);font-size:14px}
+.tools{position:absolute;left:12px;top:12px;display:flex;gap:6px;flex-wrap:wrap}
+.tools button{background:var(--bg);border:1px solid var(--line);border-radius:8px;padding:8px 12px;min-height:40px;cursor:pointer}
+.tools button[aria-pressed=true]{background:var(--top);color:#fff;border-color:var(--top)}
+body.rnd .legend{display:none}
+.legend{position:absolute;left:12px;right:12px;bottom:12px;width:max-content;max-width:calc(100% - 24px);font-size:12px!important;background:var(--bg);border:1px solid var(--line);border-radius:8px;padding:8px 12px;font-size:13px;display:flex;gap:14px;flex-wrap:wrap}
+.legend i{display:inline-block;width:12px;height:12px;border-radius:3px;margin-right:6px;vertical-align:-1px}
+#pop{position:absolute;right:12px;top:12px;width:260px;background:var(--bg);border:1px solid var(--line);border-radius:10px;padding:12px 14px;box-shadow:0 6px 24px #0002;display:none}
+#pop h3{margin:0 0 4px;font:700 16px "Inter Tight",sans-serif}
+#pop p{margin:0 0 10px;color:var(--mut);font-size:13px}
+#pop .b{display:flex;gap:6px;flex-wrap:wrap}
+#pop button{border:1px solid var(--line);background:var(--panel);border-radius:8px;padding:6px 10px;min-height:36px;cursor:pointer;font-size:13px}
+#pop button.on{background:var(--top);color:#fff;border-color:var(--top)}
+#pop .x{position:absolute;right:6px;top:4px;border:0;background:none;font-size:20px;min-height:0;padding:4px 8px}
+@media(max-width:900px){body{overflow:auto}main{grid-template-columns:1fr;grid-template-rows:62vh auto}}
+</style>
+<main>
+<div id="view">
+  <div id="load"><div style="max-width:330px;padding:16px;text-align:center;line-height:1.45">Cargando modelo…<br><br><small style="opacity:.75">Si este mensaje no cambia en unos segundos, la vista previa de esta app no puede abrir el visor 3D. En iPhone, la vista previa de WhatsApp o Archivos no ejecuta el visor: abrí este link en Safari. En Android, abrí el archivo con Chrome.</small></div></div>
+  <div class="tools">
+    <button id="tArq" aria-pressed="true">Arquitectura: visible</button>
+    <button id="tPend" aria-pressed="true">Pendiente: transparente</button>
+    <button id="tCut" aria-pressed="false">Corte</button>
+    <button id="tMed" aria-pressed="false">Medir</button>
+    <button id="tRnd" aria-pressed="false">Render final</button>
+    <button id="tFit">Encuadrar</button>
+  </div>
+  <div id="cutbar" hidden><div class="cr" data-k="top"><div class="ch"><button class="cb" aria-pressed="false">Quitar arriba (Z)</button><b class="cv"></b></div><input type="range" step="0.05" aria-label="Quitar arriba (Z)"><div class="pr"><button data-h="1.2">PB</button><button data-h="4.0">PA</button><button data-h="6.4">Techo</button></div></div><div class="cr" data-k="bot"><div class="ch"><button class="cb" aria-pressed="false">Quitar abajo (Z)</button><b class="cv"></b></div><input type="range" step="0.05" aria-label="Quitar abajo (Z)"></div><div class="cr" data-k="xr"><div class="ch"><button class="cb" aria-pressed="false">Quitar derecha (X)</button><b class="cv"></b></div><input type="range" step="0.05" aria-label="Quitar derecha (X)"></div><div class="cr" data-k="xl"><div class="ch"><button class="cb" aria-pressed="false">Quitar izquierda (X)</button><b class="cv"></b></div><input type="range" step="0.05" aria-label="Quitar izquierda (X)"></div><div class="cr" data-k="yb"><div class="ch"><button class="cb" aria-pressed="false">Quitar fondo (Y)</button><b class="cv"></b></div><input type="range" step="0.05" aria-label="Quitar fondo (Y)"></div><div class="cr" data-k="yf"><div class="ch"><button class="cb" aria-pressed="false">Quitar frente (Y)</button><b class="cv"></b></div><input type="range" step="0.05" aria-label="Quitar frente (Y)"></div><div class="pr"><button id="cutAll">Quitar todos los cortes</button></div></div>
+  <div id="measbar" hidden><p id="mtxt">Tocá dos puntos del modelo para medir la distancia. Los puntos se ajustan a los vértices cercanos.</p><div class="pr"><button id="mUndo">Deshacer</button><button id="mClr">Borrar medidas</button></div></div>
+  <div class="legend"><span><i style="background:#c9d3cf;opacity:.6"></i>Pendiente</span><span><i style="background:#7d858b"></i>Hormigón ejecutado</span><span><i style="background:#b4583c"></i>Mampostería ejecutada</span><span><i style="background:#2f5d8a"></i>Metálica ejecutada</span><span><i style="background:#dde1e5"></i>Chapa galvanizada colocada</span><span><i style="background:linear-gradient(90deg,#dcd6cc,#bcbcbc,#ddc8bb)"></i>Terminaciones (colores SketchUp)</span></div>
+  <div id="pop"><button class="x" id="popX" aria-label="Cerrar">×</button><h3 id="popT"></h3><p id="popD"></p>
+    <div class="b"><button data-s="auto">Según % del ítem</button><button data-s="hecho">Ejecutado</button><button data-s="pend">Pendiente</button></div></div>
+</div>
+
+
+<style>
+#sheetT{display:none}
+@media(max-width:900px){
+ html,body{height:100%;overflow:hidden}
+ body{height:100dvh}
+ header{padding:8px 12px;gap:6px}
+ header h1{font-size:16px;flex:1 1 100%}
+ header h1 small{display:none}
+ header .kpi{flex:1 1 22%;flex-direction:column;align-items:flex-start;gap:0}
+ .kpi b{font-size:17px!important}
+ .kpi span{font-size:10px;max-width:none;line-height:1.15}
+ #gbar{height:4px}
+ main{display:block;position:relative;flex:1;min-height:0}
+ #view{position:absolute;inset:0}
+ .tools{left:8px;right:8px;top:8px;flex-wrap:nowrap;overflow-x:auto}
+ .tools{gap:4px}
+ .tools button{padding:6px 8px;min-height:36px;font-size:12px;white-space:nowrap;flex:none}
+ .legend{display:none}
+ #pop{left:8px;right:8px;width:auto;top:auto;bottom:64px}
+ aside#sheet{position:absolute;left:0;right:0;bottom:0;max-height:70%;border:0;border-top:1px solid var(--line);border-radius:16px 16px 0 0;box-shadow:0 -6px 24px #0003;transform:translateY(calc(100% - 52px));transition:transform .25s;padding:0 14px 24px;overflow:auto;z-index:5}
+ aside#sheet.open{transform:none}
+ #sheetT{display:flex;align-items:center;gap:10px;position:sticky;top:0;z-index:2;width:calc(100% + 28px);margin:0 -14px 8px;padding:0 16px;height:52px;border:0;background:var(--panel);font:600 15px Inter,sans-serif;cursor:pointer;border-radius:16px 16px 0 0}
+ #sheetT span{flex:1;text-align:left}
+ #sheetT b{font-weight:600;color:var(--mut);font-size:13px}
+ #sheetT i{font-style:normal;transition:transform .25s}
+ aside#sheet.open #sheetT i{transform:rotate(180deg)}
+ aside#sheet h2{display:none}
+ .it input[type=range]{height:34px}
+}
+</style>
+<style>
+aside{border-left:1px solid var(--line);background:var(--panel);overflow:auto;padding:14px 16px 24px}
+aside h2{font:700 17px "Inter Tight",sans-serif;margin:2px 0 2px}
+aside .note{color:var(--mut);font-size:13px;margin:0 0 12px}
+.it{border-bottom:1px solid var(--line);padding:10px 0}
+.grp{border-bottom:1px solid var(--line)}
+.grp>summary{list-style:none;cursor:pointer;display:flex;align-items:center;justify-content:space-between;gap:8px;padding:12px 2px;font-weight:700;user-select:none}
+.grp>summary::-webkit-details-marker{display:none}
+.grp>summary::before{content:'▸';display:inline-block;width:1em;transition:transform .15s;color:var(--mut,#9aa)}
+.grp[open]>summary::before{transform:rotate(90deg)}
+.grp>summary .gname{flex:1}
+.grp>summary .gcnt{font-weight:400;font-size:.8em;opacity:.65}
+.grp.g0>summary{font-size:1.02em}
+#webbox{margin:0 0 12px;padding:10px;border:1px solid var(--line);border-radius:10px;background:var(--panel)}
+#webBtn{width:100%;font:inherit;font-size:14px;font-weight:600;padding:9px 10px;border-radius:8px;border:1px solid var(--top);background:var(--top);color:#fff;cursor:pointer}
+#webBtn[aria-pressed="true"]{background:var(--bg);color:var(--ink);border-color:var(--line)}
+#webModo{display:flex;flex-wrap:wrap;align-items:center;gap:6px;margin-top:8px;font-size:12px;color:var(--mut)}
+#webModo button{font:inherit;font-size:13px;font-weight:600;padding:6px 10px;border-radius:7px;border:1px solid var(--line);background:var(--bg);color:var(--ink);cursor:pointer;flex:1}
+#webModo button[aria-pressed="true"]{background:var(--top);border-color:var(--top);color:#fff}
+#webSt{font-size:12px;color:var(--mut);margin-top:6px;min-height:1em}
+.gweb{font-size:11px;font-weight:600;color:#fff;background:var(--top);border-radius:20px;padding:1px 7px;white-space:nowrap}
+.grp.lk>summary .gset{display:none}
+.it.lk input[type=range]{opacity:.55}
+.it.lk .nm small::after{content:' · avance desde la web';color:var(--top);font-weight:600}
+.grp>summary .gset{display:flex;gap:4px;margin-left:6px}
+.gbtn{font:inherit;font-size:12px;font-weight:600;padding:3px 8px;border:1px solid var(--line);border-radius:6px;background:var(--bg);color:var(--ink);cursor:pointer;min-width:3.4em}
+.gbtn:hover{border-color:var(--top)}
+.gbtn.arm{background:var(--coral);border-color:var(--coral);color:#fff}
+.grp.g1>summary .gbtn{font-size:11px;padding:2px 6px}
+.gtools{padding:2px 0 8px}
+.gsrch{position:relative}
+.gsrch input{width:100%;box-sizing:border-box;font:inherit;font-size:14px;padding:8px 10px;border:1px solid var(--line);border-radius:8px;background:var(--bg);color:var(--ink)}
+.gsrch input:focus{outline:2px solid var(--top);outline-offset:-1px}
+.gsug{position:absolute;left:0;right:0;top:calc(100% + 3px);z-index:20;background:var(--bg);border:1px solid var(--line);border-radius:8px;box-shadow:0 8px 24px rgba(0,0,0,.15);max-height:260px;overflow:auto;padding:4px}
+.sopt{display:flex;justify-content:space-between;gap:8px;width:100%;text-align:left;font:inherit;font-size:14px;padding:7px 9px;border:0;border-radius:6px;background:none;color:var(--ink);cursor:pointer}
+.sopt small{color:var(--mut);font-size:12px}
+.sopt.on,.sopt:hover{background:var(--panel)}
+.snone{padding:8px 10px;color:var(--mut);font-size:13px}
+@keyframes flash{0%{background:var(--lime)}100%{background:transparent}}
+.it.flash{animation:flash 1.6s ease-out}
+.grp.g1{margin-left:10px;border-bottom:none;border-top:1px solid var(--line)}
+.grp.g1>summary{font-size:.95em;padding:9px 2px}
+.grp .gbody>.it:last-child{border-bottom:none}
+
+.it .r1{display:flex;align-items:center;gap:8px}
+.it .eye{width:34px;height:34px;border:1px solid var(--line);border-radius:7px;background:var(--bg);cursor:pointer;flex:none;font-size:15px;line-height:1}
+.it .eye[aria-pressed=false]{opacity:.4}
+.it .nm{flex:1;font-weight:600;font-size:14px;line-height:1.25}
+.it .nm small{display:block;font-weight:400;color:var(--mut);font-size:12px}
+.it input[type=number]{width:64px;padding:6px;border:1px solid var(--line);border-radius:7px;background:var(--bg);font-size:16px;text-align:right}
+.it .r2{display:flex;align-items:center;gap:10px;margin-top:6px}
+.it input[type=range]{flex:1;accent-color:#00463c;height:28px}
+.it .real{font-size:12px;color:var(--mut);width:7.5em;text-align:right}
+#st{font-size:12px;color:var(--mut);margin-top:12px}
+@media(max-width:900px){aside{border-left:0;border-top:1px solid var(--line)}}
+</style>
+<aside id="sheet">
+  <button id="sheetT" aria-expanded="false"><span>Avance por ítem</span><b id="sheetK"></b><i>▲</i></button>
+  <h2>Avance por ítem</h2>
+  <p class="note">Cargá el % de cada ítem: los elementos se ponen sólidos en orden de obra. Tocá un elemento en el 3D para marcarlo a mano.</p>
+  <div id="webbox"><button id="webBtn" type="button" aria-pressed="false">Vincular con la web de gestión</button><div id="webModo" class="seg" hidden><span>Ver avance:</span><button type="button" data-m="web" aria-pressed="true">Según certificación</button><button type="button" data-m="propio" aria-pressed="false">A discreción</button></div><div id="webSt"></div></div>
+  <div id="items"></div>
+  <div id="st">Conectando…</div>
+</aside>
+</main>
+
+<script>
+try{document.getElementById('load').textContent='Cargando modelo…'}catch(_){}
+window.__fail=function(m){var l=document.getElementById('load');if(l)l.innerHTML='<div style="max-width:340px;padding:16px;text-align:center;line-height:1.4">'+m+'</div>'};
+window.addEventListener('error',function(e){window.__fail('No se pudo abrir el visor en esta app.<br><br>Abrilo con <b>Safari</b> (iPhone) o <b>Chrome</b> (Android).<br><small style="opacity:.6">'+String(e.message||'').replace(/[<>&]/g,'')+'</small>')});
+(function(){try{var c=document.createElement('canvas');if(!(c.getContext('webgl2')||c.getContext('webgl')))throw 0}catch(_){setTimeout(function(){window.__fail('Esta app no permite ver modelos 3D.<br><br>Abrilo con <b>Safari</b> (iPhone) o <b>Chrome</b> (Android).')},0)}})();
+setTimeout(function(){var l=document.getElementById('load');if(l&&l.textContent==='Cargando modelo…')window.__fail('El modelo está tardando demasiado.<br><br>Si estás en la vista previa de WhatsApp o Archivos, abrilo con <b>Safari</b> (iPhone) o <b>Chrome</b> (Android).')},25000);
+</script>
+<script src="three-bundle.js"></script>
+<script>
+{
+const {THREE,GLTFLoader,OrbitControls}=window.__T;
+const ITEMS=[
+ ['bases','Bases de fundación','Fundación','h'],['troncos','Troncos de columna','Fundación','h'],['vfund','Vigas de fundación','+0.20','h'],['basesesc','Fundaciones de escaleras','H° ciclópeo · 50×110×40','h'],
+ ['colpb','Columnas planta baja','+0.20 a +2.70','h'],['muropb','Mampostería portante PB','LCH 18×19×33 (CYPE)','m'],['v290','Vigas nivel +2.90','Entrepiso','h'],
+ ['vig','Viguetas pretensadas +2.90','Sección 55 cm² · 2 por m','h'],['bov','Bovedillas EPS +2.90','h = 12 cm','e'],['l290','Capa de compresión +2.90','e = 5 cm (losa total 17 cm)','h'],['mepb','Mampostería exterior PB','Paños entre columnas','m'],['mipb','Mampostería interior PB','Tabiques','m'],
+ ['colpa','Columnas planta alta','+2.90 a +5.40','h'],['muropa','Mampostería portante PA','LCH 18×19×33 (CYPE)','m'],
+ ['v560','Vigas nivel +5.60','Encadenado superior','h'],['colsup','Columnas sobre +5.60','Tramos hasta cumbrera','h'],['v700','Vigas nivel +7.00','','h'],
+ ['l700','Losa de tanque (nivel +7.00)','h = 15 cm','h'],['mepa','Mampostería exterior PA','Paños entre columnas','m'],['mipa','Mampostería interior PA','Tabiques','m'],
+ ['mesup','Parapetos y tímpanos','Muros sobre +5.60','m'],['metal','Estructura metálica de techo','Perfiles CF-180 / CF-120 · A36','s'],['chapas','Chapas de cubierta','Fajas de 1,10 m sobre correas','c'],['zing','Babetas y zinguerías','Chapa galvanizada plegada · encuentros de cubierta con muros, parapetos y columnas','c'],
+ ['escal','Escaleras','Por unidad','a'],['cielpb','Cielorrasos PB','Por unidad','a'],['cielpa','Cielorrasos PA','Por unidad','a'],
+ ['contpb','Contrapiso PB','e ≈ 8 cm · interior y galería','a'],['carppb','Carpeta de nivelación PB','e ≈ 3 cm','a'],['carppa','Carpeta de nivelación PA','e ≈ 3 cm sobre losa','a'],
+ ['pisopb','Pisos PB','Por unidad','a'],['pisopa','Pisos PA','Por unidad','a'],['umbr','Umbrales y antepechos','Granito','a'],
+ ['vent','Ventanas','Carpintería de aluminio','a'],['puert','Puertas','','a'],['herr','Herrería','Pérgolas, rejas y portones','a'],
+ ['cerco','Cercos','Frente y separación de patios delanteros','a'],['medi','Medianeras','Muros de lindero laterales y de fondo','a'],['solext','Solados exteriores y parquización','Veredas, patios, césped','a'],['otros','Remates y otros','','a'],
+ ['rgPB','Revoque grueso PB','Muros de PB · interior y exterior · de arriba hacia abajo','r'],['rfPB','Revoque fino PB','Muros de PB · interior y exterior · de arriba hacia abajo','r'],
+ ['rgPA','Revoque grueso PA','Muros de PA · interior y exterior · de arriba hacia abajo','r'],['rfPA','Revoque fino PA','Muros de PA · interior y exterior · de arriba hacia abajo','r'],
+ ['rgSUP','Revoque grueso parapetos y tímpanos','Muros sobre +5.60 · de arriba hacia abajo','r'],['rfSUP','Revoque fino parapetos y tímpanos','Muros sobre +5.60 · de arriba hacia abajo','r'],
+ ['pintI','Pintura interior','Colores del SketchUp · de arriba hacia abajo','p'],['pintE','Pintura exterior','Colores del SketchUp · de arriba hacia abajo','p'],
+ ['aa','Equipos de aire acondicionado','Unidades interiores · planos ARQ - AA','a'],['clo','Desagües cloacales PA','Awaduct Ø110 / Ø63 / Ø40 · baños de planta alta','i'],['clopb','Desagües cloacales PB','Awaduct Ø110 / Ø63 / Ø50 / Ø40 · cocina, toilette, galería, ventilación y cámara','i'],['elpb','Instalación eléctrica PB','Caño corrugado PVC ignífugo 3/4" · bocas, llaves y tomas · c1 / c2 / cAA','i'],['elpa','Instalación eléctrica PA','Caño corrugado PVC ignífugo 3/4" · bocas, llaves y tomas · c3 / c4 / cAA','i'],['eltab','Tableros eléctricos','TP en PB · TS en PA · alimentación entre tableros','i'],['eps','Telgopor para embutir cañerías','Capa de 2,5 cm bajo losa en PB + fajas en cruces de vigas','a'],['plu','Desagües pluviales','Caño de lluvia PVC Ø110 · embudo → sobre cielorraso PA → bajada → entrepiso → PB → frente','i'],['can','Canaletas y embudos','Chapa galvanizada al pie de la cubierta, contra el parapeto del contrafrente','i'],['seco','Tabiques de construcción en seco 20 cm','Alojan ventilaciones y bajadas cloacales Ø110','a'],['ciels','Cielorraso suspendido bajo baños','Placa de yeso · tapa los desagües de PA · +2,45','a'],['tanque','Tanques de agua 1500 L','Losa +7.00 · modelo 3D actual: Rotoplas Flat 1000 L (Ø1,56 × 0,89), a reemplazar','a'],['mesada','Mesadas de cocina','Con bacha y anafe · ubicación del plano PB','a'],['artef','Artefactos sanitarios','Inodoros, bidets, lavatorios · ubicación de planos PB/PA','a'],['mueb','Muebles','Componentes 3D del SketchUp','a'],['rop','Roperos y vestidor','Placares de piso a cielorraso · planta alta','a']];
+const DONE={h:0x7d858b,m:0xb4583c,s:0x2f5d8a,c:0xdde1e5,a:0xffffff,p:0xffffff,e:0xf2f1ec,i:0xffffff}, PEND={h:0xb9c6c1,m:0xe2b9a9,s:0xa9c0d8,c:0xd3d8dc,a:0xd2d6d4,p:0xe8dccb,e:0xe9ecea,i:0xb7c4c9};
+const esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'})[c]);
+const $=id=>document.getElementById(id);
+
+// state
+let rnd=false;const V=k=>rnd||vis[k];
+const pct={}, ovr={}; ITEMS.forEach(i=>pct[i[0]]=0);
+const vis={}; ITEMS.forEach(i=>vis[i[0]]=true);
+let pendMode=0; const PM=['transparente','sólido','oculto']; let showPend=true, arqMode=1; const ARQ=['apagada','transparente','sólida'];
+
+// three
+const view=$('view');
+const renderer=new THREE.WebGLRenderer({antialias:true});
+renderer.localClippingEnabled=true;
+renderer.setPixelRatio(Math.min(devicePixelRatio,2));
+view.prepend(renderer.domElement);
+const scene=new THREE.Scene();
+const cam=new THREE.PerspectiveCamera(40,1,0.1,500);
+const ctl=new OrbitControls(cam,renderer.domElement); ctl.enableDamping=true;
+scene.add(new THREE.HemisphereLight(0xffffff,0x8a9690,1.15));
+const hemi=scene.children[scene.children.length-1];const sun=new THREE.DirectionalLight(0xffffff,1.5); sun.position.set(20,30,25); scene.add(sun);
+renderer.shadowMap.type=THREE.PCFSoftShadowMap;sun.shadow.mapSize.set(innerWidth<900?2048:4096,innerWidth<900?2048:4096);Object.assign(sun.shadow.camera,{left:-26,right:26,top:26,bottom:-26,near:1,far:120});sun.shadow.bias=-0.0004;sun.shadow.normalBias=0.03;sun.target.position.set(17,0,-5);scene.add(sun.target);
+let needs=true; ctl.addEventListener('change',()=>needs=true);
+function resize(){const w=view.clientWidth,h=view.clientHeight;renderer.setSize(w,h,false);cam.aspect=w/h;cam.updateProjectionMatrix();needs=true}
+new ResizeObserver(resize).observe(view);
+function bg(){if(rnd){scene.background=new THREE.Color(0xcfe0ec);needs=true;return}const d=matchMedia('(prefers-color-scheme: dark)').matches,t=document.documentElement.dataset.theme;scene.background=new THREE.Color((t==='dark'||(!t&&d))?0x0e1211:0xeef2f0);needs=true}
+bg(); matchMedia('(prefers-color-scheme: dark)').addEventListener('change',bg);
+new MutationObserver(bg).observe(document.documentElement,{attributes:true,attributeFilter:['data-theme']});
+(function loop(){requestAnimationFrame(loop);ctl.update();if(needs){renderer.render(scene,cam);needs=false;try{updLabels()}catch(e){}}})();
+
+const mats={};
+const ghost=new THREE.MeshStandardMaterial({color:0xf4f1ea,transparent:true,opacity:.14,depthWrite:false,side:THREE.DoubleSide});
+for(const k of 'hmscapei'){
+  mats[k+'d']=new THREE.MeshStandardMaterial({color:DONE[k],roughness:k==='c'?.38:.85,metalness:k==='c'?.25:0,flatShading:k!=='c'&&k!=='p',vertexColors:k==='a'||k==='p'||k==='i',side:(k==='a'||k==='p'||k==='i')?THREE.DoubleSide:THREE.FrontSide});
+  mats[k+'p']=new THREE.MeshStandardMaterial({color:PEND[k],transparent:true,opacity:k==='p'?.12:.22,depthWrite:false,roughness:1,flatShading:true,side:THREE.DoubleSide});
+  mats[k+'o']=new THREE.MeshStandardMaterial({color:k==='m'?0xece8e0:k==='c'?0xd5dde1:k==='p'?0xf3eee6:0xdcdedd,roughness:.95,flatShading:true,side:THREE.DoubleSide});
+}
+mats.ad.polygonOffset=true;mats.ad.polygonOffsetFactor=0;mats.ad.polygonOffsetUnits=-2;mats.ad2=mats.ad.clone();mats.ad2.polygonOffset=true;mats.ad2.polygonOffsetFactor=0;mats.ad2.polygonOffsetUnits=-3;
+mats.mpaint=new THREE.MeshStandardMaterial({color:0xa9a59c,roughness:.9,flatShading:true});
+mats.hR=new THREE.MeshStandardMaterial({color:0xc4c0b8,roughness:.9,flatShading:true});mats.sR=new THREE.MeshStandardMaterial({color:0x3b3f43,roughness:.55,metalness:.35,flatShading:true});mats.eR=mats.hR;
+mats.sel=new THREE.MeshStandardMaterial({color:0xff6f59,emissive:0x661c10,flatShading:true});
+const edgeD=new THREE.LineBasicMaterial({color:0x2b3330,transparent:true,opacity:.35});
+const edgeP=new THREE.LineBasicMaterial({color:0x7f918a,transparent:true,opacity:.35});
+
+const els=[], byItem={}, byId={}; let selected=null, arq=null, struct=null;
+const loader=new GLTFLoader();
+
+function fit(){
+  const box=new THREE.Box3().setFromObject(struct);const c=box.getCenter(new THREE.Vector3()),s=box.getSize(new THREE.Vector3()).length();
+  ctl.target.copy(c);const dist=s*.5/Math.tan(cam.fov*Math.PI/360)*(cam.aspect<1?1.25/cam.aspect:1)*.95;const dir=new THREE.Vector3(.45,.42,.79).normalize();cam.position.copy(c).addScaledVector(dir,dist);cam.near=s/200;cam.far=s*20;cam.updateProjectionMatrix();ctl.update();needs=true;
+}
+
+const FILL=new Set(['rgPB','rfPB','rgPA','rfPA','rgSUP','rfSUP','pintI','pintE']);
+function fillF(e){if(rnd)return 1;const o=ovr[e.id];if(o==='hecho')return 1;if(o==='pend')return 0;return pct[e.it]/100}
+function isDone(e){if(rnd)return true;const o=ovr[e.id];if(o==='hecho')return true;if(o==='pend')return false;return e.rank<e.autoN}
+function paint(){
+  const painted=new Set();for(const k of ['pintE','pintI'])for(const e of (byItem[k]||[])){if(fillF(e)>=1){const i=e.nombre.indexOf('· ');if(i>=0)painted.add(e.nombre.slice(i+2))}}
+  const T={h:[0,0],m:[0,0],c:[0,0],a:[0,0]};
+  const masHide=rnd||(['rgPB','rgPA','rgSUP'].every(k=>(byItem[k]||[]).length&&(byItem[k]||[]).every(e=>fillF(e)>=1)));
+  for(const it of ITEMS){
+    const list=byItem[it[0]]||[];const n=Math.round(list.length*pct[it[0]]/100);
+    let d=0;
+    if(FILL.has(it[0])){let fs=0;
+      for(const e of list){const f=fillF(e);fs+=f;T.a[0]+=1;T.a[1]+=f;const yt=e.y1-f*(e.y1-e.y0);e.pD.constant=-yt;e.pP.constant=yt;let cov=false;
+        if(e.up){const u=e.up,uf=V(u.it)?fillF(u):0,uy=u.y1-uf*(u.y1-u.y0);const uu=u.up,uuf=uu&&V(uu.it)?fillF(uu):0,uuy=uu?uu.y1-uuf*(uu.y1-uu.y0):e.y1;const top=Math.min(uy,uuy);e.pU.constant=top;cov=top<=yt+1e-4}
+        const on=V(it[0]);e.mesh.visible=on&&f>0&&!cov;e.mesh.material=selected===e?mats.sel:e.mD;
+        e.mesh2.visible=on&&f<1&&showPend&&e.k==='p';e.mesh2.material=pendMode===1?e.mO:e.mP;}
+      const r=document.querySelector(`[data-real="${it[0]}"]`);if(r)r.textContent=list.length?`${pct[it[0]]} % de altura · ${list.length} paños`:'';continue}
+    for(const e of list){e.autoN=n;const done=isDone(e);if(done)d++;
+      const g=(e.k==='s'||e.k==='e')?'h':(e.k==='p'||e.k==='r'||e.k==='i')?'a':e.k, w=(e.k==='c'||e.k==='a'||e.k==='p'||e.k==='i')?1:e.vol; T[g][0]+=w;if(done)T[g][1]+=w;
+      e.mesh.material=selected===e?mats.sel:(done&&e.k==='m'&&(masHide||painted.has(e.nombre)))?mats.mpaint:(done&&(e.it==='otros'||e.it==='umbr'))?mats.ad2:(rnd&&mats[e.k+'R'])?mats[e.k+'R']:mats[e.k+(done?'d':(pendMode===1?'o':'p'))];
+      e.edge.material=done?edgeD:edgeP;
+      const on=V(it[0])&&(done||showPend)&&!(rnd&&deco&&(it[0]==='artef'||it[0]==='mesada'));e.mesh.visible=on;e.edge.visible=!rnd&&on&&(done||pendMode===0);}
+    const r=document.querySelector(`[data-real="${it[0]}"]`);
+    if(r)r.textContent=list.length?`${d} de ${list.length} ejec.`:'';
+  }
+  if(rnd){needs=true;return}
+  const f=g=>T[g][0]?(T[g][1]/T[g][0]*100).toFixed(1)+' %':'–';
+  $('gpct').textContent=f('h');$('mpct').textContent=f('m');$('cpct').textContent=f('c');$('apct').textContent=f('a');$('sheetK').textContent='Estructura '+f('h');
+  $('gbar').firstElementChild.style.width=(T.h[0]?T.h[1]/T.h[0]*100:0)+'%';
+  needs=true;
+}
+
+// panel
+/* Agrupación igual a la web de gestión (macrorubro → rubro → ítems del modelo).
+   Los nombres de rubro tienen que coincidir con los de la web para vincular el avance. */
+const MACROS=[
+ ['Fundaciones y estructura',[
+   ['Fundaciones',['bases','basesesc']],['Columnas Fund → PB',['troncos']],['Vigas de PB',['vfund']],
+   ['Columnas PB → Entrepiso',['colpb']],['Vigas de entrepiso',['v290']],['Losa alivianada',['vig','bov','l290']],
+   ['Columnas Entrepiso → Cubierta',['colpa']],['Vigas en nivel de cubierta',['v560']],['Columnas Cubierta → Tanque',['colsup']],
+   ['Vigas en nivel de tanque elevado de agua',['v700']],['Losas macizas de tanques de agua',['l700']],['Cubierta metalica',['metal','chapas','zing']]]],
+ ['Albañilería gruesa',[
+   ['Mampostería portante PB',['muropb']],['Mampostería portante PA',['muropa']],['Mampostería restante',['mepb','mipb','mepa','mipa','medi','mesup']],
+   ['Revoque grueso',['rgPB','rgPA','rgSUP']],['Revoque fino',['rfPB','rfPA','rfSUP']],['Contrapisos',['contpb']],['Carpetas de nivelacion',['carppb','carppa']]]],
+ ['Instalaciones',[['Instalación sanitaria',['clopb','clo','plu','can','tanque']],['Instalación eléctrica',['eltab','elpb','elpa','eps']]]],
+ ['Terminaciones',[['Cielorrasos',['cielpb','cielpa','ciels']],['Pisos y revestimientos',['pisopb','pisopa','umbr']],['Pintura',['pintI','pintE']],['Artefactos y grifería',['artef','mesada']]]],
+ ['Aberturas y herrería',[['Carpinterías',['vent','puert']],['Herrería',['herr']]]],
+ ['Exteriores y generales',[['Obras exteriores',['cerco','solext','otros']]]]];
+const SINRUBRO='Sin rubro vinculado';
+const nrm=t=>String(t||'').normalize('NFD').replace(/[\u0300-\u036f]/g,'').toLowerCase().replace(/[→>\-]+/g,' ').replace(/\s+/g,' ').trim();
+const RUBRO_IDS={};MACROS.forEach(m=>m[1].forEach(([r,ids])=>RUBRO_IDS[nrm(r)]={nombre:r,ids}));
+let PANEL=MACROS;   // estructura mostrada (se reemplaza por la de la web al vincular)
+const ITM={};ITEMS.forEach(i=>ITM[i[0]]=i);
+const itHTML=id=>{const it=ITM[id];if(!it)return '';const [,nm,sub]=it;return `<div class="it"><div class="r1"><button class="eye" data-eye="${id}" aria-pressed="${vis[id]!==false}" title="Mostrar u ocultar">👁</button><div class="nm">${nm}<small>${sub}</small></div><input type="number" min="0" max="100" step="1" value="0" data-n="${id}" aria-label="% ${nm}"></div><div class="r2"><input type="range" min="0" max="100" step="1" value="0" data-r="${id}" aria-label="% ${nm}"><span class="real" data-real="${id}"></span></div></div>`};
+const GIDS={};let GOPEN={};try{GOPEN=JSON.parse(localStorage.getItem('grpOpen')||'{}')}catch(e){}
+const grpHTML=(name,list,lvl)=>{const key=name;const open=GOPEN[key]!==undefined?GOPEN[key]:(lvl===0);
+  const ids=list.flat(3).filter(x=>ITM[x]);GIDS[key]=ids;
+  const tools=lvl===0?`<div class="gtools"><div class="gsrch"><input type="search" placeholder="Buscar ítem en ${name}…" data-s="${key}" aria-label="Buscar ítem en ${name}" autocomplete="off"><div class="gsug" data-sug="${key}" hidden></div></div></div>`:'';
+  return `<details class="grp g${lvl}" data-g="${key}" ${open?'open':''}><summary><span class="gname">${name}</span>${lvl===1?`<span class="gweb" data-gweb="${key}" hidden></span>`:''}<span class="gcnt">${ids.length} ${ids.length===1?'ítem':'ítems'}</span><span class="gset"><button type="button" class="gbtn" data-gset="${key}" data-v="0" title="Llevar todo el grupo a 0 %">0 %</button><button type="button" class="gbtn" data-gset="${key}" data-v="100" title="Llevar todo el grupo a 100 %">100 %</button></span></summary><div class="gbody">${tools}${list.map(x=>Array.isArray(x)?grpHTML(x[0],x[1],lvl+1):itHTML(x)).join('')}</div></details>`};
+function buildPanel(){
+  for(const k in GIDS)delete GIDS[k];
+  const placed=new Set(PANEL.map(m=>m[1].map(r=>r[1])).flat(3));
+  const rest=ITEMS.map(i=>i[0]).filter(id=>!placed.has(id));
+  const list=PANEL.map(m=>[m[0],m[1].map(([r,ids])=>[r,ids])]);
+  if(rest.length)list.push([SINRUBRO,rest]);
+  $('items').innerHTML=list.map(g=>grpHTML(g[0],g[1],0)).join('');
+  ITEMS.forEach(i=>{const n=document.querySelector(`[data-n="${i[0]}"]`);if(n)setUI(i[0])});
+  webMark();try{paint()}catch(e){}
+}
+const norm=t=>t.normalize('NFD').replace(/[̀-ͯ]/g,'').toLowerCase();
+function goItem(id){const row=document.querySelector(`[data-eye="${id}"]`).closest('.it');let d=row.parentElement.closest('details');while(d){d.open=true;d=d.parentElement.closest('details')}
+  row.scrollIntoView({behavior:'smooth',block:'center'});row.classList.remove('flash');void row.offsetWidth;row.classList.add('flash');setTimeout(()=>{const n=row.querySelector('[data-n]');n.focus({preventScroll:true});n.select()},350)}
+function sugShow(key,q){const box=document.querySelector(`[data-sug="${key}"]`);const qq=norm(q.trim());
+  if(!qq){box.hidden=true;box.innerHTML='';return}
+  const words=qq.split(/\s+/);const m=GIDS[key].filter(id=>{const t=norm(ITM[id][1]+' '+ITM[id][2]);return words.every(w=>t.includes(w))});
+  box.innerHTML=m.length?m.map((id,i)=>`<button type="button" class="sopt${i===0?' on':''}" data-go="${id}">${ITM[id][1]}<small>${pct[id]} %</small></button>`).join(''):'<div class="snone">Sin coincidencias</div>';box.hidden=false}
+$('items').addEventListener('input',ev=>{const k=ev.target.dataset.s;if(k!==undefined)sugShow(k,ev.target.value)});
+$('items').addEventListener('keydown',ev=>{const k=ev.target.dataset.s;if(k===undefined)return;const box=document.querySelector(`[data-sug="${k}"]`);const opts=[...box.querySelectorAll('.sopt')];let i=opts.findIndex(o=>o.classList.contains('on'));
+  if(ev.key==='ArrowDown'||ev.key==='ArrowUp'){ev.preventDefault();if(!opts.length)return;opts[i]?.classList.remove('on');i=(i+(ev.key==='ArrowDown'?1:-1)+opts.length)%opts.length;opts[i].classList.add('on');opts[i].scrollIntoView({block:'nearest'})}
+  else if(ev.key==='Enter'){ev.preventDefault();if(opts[i<0?0:i]){goItem(opts[i<0?0:i].dataset.go);box.hidden=true;ev.target.value=''}}
+  else if(ev.key==='Escape'){box.hidden=true;ev.target.value=''}});
+$('items').addEventListener('click',ev=>{const g=ev.target.closest('[data-go]');if(g){const k=g.closest('.gsug').dataset.sug;goItem(g.dataset.go);const inp=document.querySelector(`[data-s="${k}"]`);inp.value='';g.closest('.gsug').hidden=true;return}
+  const b=ev.target.closest('[data-gset]');if(!b)return;ev.preventDefault();ev.stopPropagation();
+  if(!b.classList.contains('arm')){document.querySelectorAll('.gbtn.arm').forEach(x=>{x.classList.remove('arm');x.textContent=x.dataset.v+' %'});b.classList.add('arm');b.textContent='¿'+b.dataset.v+' %?';clearTimeout(b._t);b._t=setTimeout(()=>{b.classList.remove('arm');b.textContent=b.dataset.v+' %'},3000);return}
+  clearTimeout(b._t);b.classList.remove('arm');b.textContent=b.dataset.v+' %';const v=+b.dataset.v;
+  for(const id of GIDS[b.dataset.gset]){if(WEB.on&&WEB.mode==='web'&&WEB.linked.has(id))continue;pct[id]=v;setUI(id);saveItem(id)}paint()},true);
+document.addEventListener('click',ev=>{if(!ev.target.closest('.gsrch'))document.querySelectorAll('.gsug').forEach(b=>b.hidden=true)});
+$('items').addEventListener('toggle',ev=>{const d=ev.target;if(d.dataset&&d.dataset.g){GOPEN[d.dataset.g]=d.open;try{localStorage.setItem('grpOpen',JSON.stringify(GOPEN))}catch(e){}}},true);
+/* ---------- Vínculo con la web de gestión (Firebase de la app de Río Colorado) ---------- */
+const FBCFG={apiKey:"AIzaSyDtFic6ccGboUbMwgEh8gzHQe2EFQDlGFg",authDomain:"riocolorado-1561b.firebaseapp.com",projectId:"riocolorado-1561b",storageBucket:"riocolorado-1561b.firebasestorage.app",messagingSenderId:"812780435699",appId:"1:812780435699:web:71052756d7f10c9552df86"};
+const WRAIZ='proyectos/rio-colorado';
+/* Dentro de la web de gestión (iframe o ?embed=1): se vincula solo con la sesión de la app y no muestra
+   "Desvincular", porque cerrar la sesión de Google acá también cerraría la de la app (mismo origen). */
+const EMBED=(()=>{try{return window.self!==window.top||/[?&]embed=1/.test(location.search)}catch(e){return true}})();
+const MANP={};   // avance propio (a discreción), independiente de la certificación
+const WEB=window.WEB={mode:(()=>{try{return localStorage.getItem('modoAvance')||'web'}catch(e){return 'web'}})(),keypct:{},mapa:null,on:false,user:null,data:{presupuesto:[],items:[],certificados:[]},estructura:null,pct:{},linked:new Set(),unsub:[],fb:null,t:null};
+function webCompute(){
+  const D=WEB.data,porId={};D.items.forEach(i=>porId[i.id]=i);
+  const tieneBase=it=>!!it&&Number(it.cantidadComputo)>0;
+  const compat=(it,r)=>tieneBase(it)&&(r.unidad||'')===(it.unidad||'')&&r.tipoPrecio!=='global';
+  const orden=(a,b)=>(a.fecha||'').localeCompare(b.fecha||'')||String(a.aprobadoEl||'9999').localeCompare(String(b.aprobadoEl||'9999'))||(Number(a.numero)||0)-(Number(b.numero)||0)||String(a.id||'').localeCompare(String(b.id||''));
+  const est={};D.items.forEach(i=>est[i.id]={acc:0,pct:0});
+  D.certificados.filter(c=>c.estado==='aprobado').sort(orden).forEach(c=>(c.renglones||[]).forEach(r=>{const it=porId[r.itemId];if(!it||!est[it.id])return;const e=est[it.id];
+    if(compat(it,r)){e.acc+=Number(r.cantidad)||0;e.pct=Math.min(1,Math.max(0,e.acc/Number(it.cantidadComputo)))}
+    else if(r.avanceManual!==undefined&&r.avanceManual!==null&&r.avanceManual!==''){e.pct=Math.min(1,Math.max(0,Number(r.avanceManual)/100))}}));
+  const grupos={};D.items.filter(i=>i.activo!==false).forEach(it=>{if(it.rubro)(grupos[it.rubro]=grupos[it.rubro]||[]).push(it)});
+  const auto={};Object.keys(grupos).forEach(r=>{const its=grupos[r];const peso=i=>Number(i.moPresupUSD)>0?Number(i.moPresupUSD):0;
+    let W=its.reduce((s,i)=>s+peso(i),0);const ig=W<=0;if(ig)W=its.length;auto[r]=its.reduce((s,i)=>s+(ig?1:peso(i))*est[i.id].pct,0)/W*100});
+  const kp={},kw={};D.items.filter(i=>i.activo!==false&&Array.isArray(i.modelo3d)).forEach(it=>{const w=Number(it.moPresupUSD)>0?Number(it.moPresupUSD):1;it.modelo3d.forEach(k=>{kp[k]=(kp[k]||0)+w*est[it.id].pct*100;kw[k]=(kw[k]||0)+w})});
+  WEB.keypct={};Object.keys(kp).forEach(k=>WEB.keypct[k]=kp[k]/kw[k]);
+  const out={};
+  D.presupuesto.forEach(p=>{if(!p.rubro)return;out[nrm(p.rubro)]=auto[p.rubro]!==undefined?auto[p.rubro]:(Number(p.avance)||0)});
+  Object.keys(auto).forEach(r=>{if(!(nrm(r) in out))out[nrm(r)]=auto[r]});
+  return out;
+}
+function rubroIds(){   // asignación ítem del modelo → rubro (por defecto la tabla MACROS; la web puede sobrescribirla en config/modelo3d)
+  const R={};MACROS.forEach(m=>m[1].forEach(([r,ids])=>ids.forEach(id=>R[id]=r)));
+  if(WEB.mapa)Object.keys(WEB.mapa).forEach(id=>{if(id in pct){const r=WEB.mapa[id];if(r)R[id]=r;else delete R[id]}});
+  const out={};Object.keys(R).forEach(id=>{const k=nrm(R[id]);(out[k]=out[k]||{nombre:R[id],ids:[]}).ids.push(id)});return out;
+}
+function webApply(){
+  if(!WEB.on)return;
+  WEB.pct=webCompute();WEB.linked.clear();
+  const RI=rubroIds();
+  if(WEB.estructura){const used=new Set();const P=[];
+    WEB.estructura.forEach(m=>{const rs=[];(m.rubros||[]).forEach(r=>{const k=nrm(r);if(RI[k]&&!used.has(k)){used.add(k);rs.push([r,RI[k].ids])}});if(rs.length)P.push([m.nombre,rs])});
+    const sig=JSON.stringify(P);if(sig!==WEB.sig){WEB.sig=sig;PANEL=P;buildPanel()}}
+  PANEL.forEach(m=>m[1].forEach(([r,ids])=>{const v=WEB.pct[nrm(r)];
+    ids.forEach(id=>{if(!(id in pct))return;const kv=WEB.keypct[id];const x=kv!==undefined?kv:v;if(x===undefined)return;WEB.linked.add(id);
+      if(WEB.mode==='web'){pct[id]=Math.round(x);setUI(id)}})}));
+  webMark();paint();
+  const h=new Date();$('webSt').textContent='Vinculado'+(WEB.user?' como '+(WEB.user.displayName||WEB.user.email):'')+' · actualizado '+String(h.getHours()).padStart(2,'0')+':'+String(h.getMinutes()).padStart(2,'0');
+}
+function setMode(m){
+  WEB.mode=m;try{localStorage.setItem('modoAvance',m)}catch(e){}
+  if(m==='propio'){ITEMS.forEach(i=>{if(i[0] in MANP){pct[i[0]]=MANP[i[0]];setUI(i[0])}else if(WEB.linked.has(i[0])){pct[i[0]]=0;setUI(i[0])}});webMark();paint()}
+  else webApply();
+}
+function webMark(){
+  document.querySelectorAll('[data-gweb]').forEach(b=>{const v=WEB.on?WEB.pct[nrm(b.dataset.gweb)]:undefined;b.hidden=v===undefined;if(v!==undefined)b.textContent='web '+Math.round(v)+' %'});
+  document.querySelectorAll('#items .it').forEach(row=>{const id=row.querySelector('[data-n]').dataset.n;const lk=WEB.on&&WEB.mode==='web'&&WEB.linked.has(id);row.classList.toggle('lk',lk);row.querySelectorAll('[data-n],[data-r]').forEach(x=>x.disabled=lk)});
+  document.querySelectorAll('.grp.g1').forEach(d=>{const ids=GIDS[d.dataset.g]||[];const lk=WEB.on&&WEB.mode==='web'&&ids.length&&ids.every(i=>WEB.linked.has(i));d.classList.toggle('lk',!!lk)});
+  const b=$('webBtn');if(b){b.textContent=WEB.on?'Desvincular':'Vincular con la web de gestión';b.setAttribute('aria-pressed',WEB.on);b.hidden=EMBED&&WEB.on}
+  const mb=$('webModo');if(mb){mb.hidden=!WEB.on;mb.querySelectorAll('button').forEach(x=>x.setAttribute('aria-pressed',x.dataset.m===WEB.mode))}
+}
+async function webLoad(){
+  if(WEB.fb)return WEB.fb;
+  const [appMod,authMod,fsMod]=await Promise.all(['app','auth','firestore'].map(m=>import('https://www.gstatic.com/firebasejs/10.12.5/firebase-'+m+'.js')));
+  const app=appMod.getApps().length?appMod.getApp():appMod.initializeApp(FBCFG);const auth=authMod.getAuth(app);
+  try{await authMod.setPersistence(auth,authMod.browserLocalPersistence)}catch(e){}
+  WEB.fb={authMod,fsMod,auth,db:fsMod.getFirestore(app)};return WEB.fb;
+}
+function webListen(){
+  const {fsMod,db}=WEB.fb;WEB.unsub.forEach(u=>u());WEB.unsub=[];
+  const err=e=>{$('webSt').textContent=e&&e.code==='permission-denied'?'Esta cuenta no tiene permiso para leer la web de gestión.':'Error leyendo la web de gestión: '+(e.message||e)};
+  const sched=()=>{clearTimeout(WEB.t);WEB.t=setTimeout(webApply,150)};
+  for(const col of ['presupuesto','items','certificados'])
+    WEB.unsub.push(fsMod.onSnapshot(fsMod.collection(db,WRAIZ+'/'+col),s=>{WEB.data[col]=s.docs.map(d=>Object.assign({id:d.id},d.data()));sched()},err));
+  WEB.unsub.push(fsMod.onSnapshot(fsMod.doc(db,WRAIZ+'/config','modelo3d'),d=>{const v=d.exists()&&d.data().mapa;WEB.mapa=v&&typeof v==='object'?v:null;WEB.sig=null;sched()},()=>{}));
+  WEB.unsub.push(fsMod.onSnapshot(fsMod.doc(db,WRAIZ+'/config','estructura'),d=>{const v=d.exists()&&d.data().macrorubros;WEB.estructura=Array.isArray(v)&&v.length?v:null;sched()},()=>{}));
+}
+async function webConnect(interactive){
+  const st=$('webSt');st.textContent='Conectando con la web de gestión…';
+  try{
+    const fb=await webLoad();const {authMod,auth}=fb;
+    let u=auth.currentUser;
+    if(!u){u=await new Promise(res=>{const un=authMod.onAuthStateChanged(auth,x=>{un();res(x)})})}
+    if(!u){if(!interactive){st.textContent='';return}
+      const p=new authMod.GoogleAuthProvider();p.setCustomParameters({prompt:'select_account'});u=(await authMod.signInWithPopup(auth,p)).user}
+    WEB.user=u;WEB.on=true;try{localStorage.setItem('vinculoWeb','1')}catch(e){}
+    webMark();webListen();
+  }catch(e){
+    WEB.on=false;webMark();
+    const c=e&&e.code||'';
+    st.textContent=c==='auth/unauthorized-domain'?'Falta autorizar este dominio en Firebase (Authentication → Configuración → Dominios autorizados).'
+      :c==='auth/popup-blocked'||c==='auth/popup-closed-by-user'?'No se pudo abrir la ventana de Google. Probá de nuevo.'
+      :'No se pudo conectar con la web de gestión'+(location.hostname.endsWith('github.io')?'':' desde acá: usá el link de GitHub Pages del visor')+'. ('+(c||e.message||e)+')';
+  }
+}
+async function webDisconnect(){
+  WEB.unsub.forEach(u=>u());WEB.unsub=[];WEB.on=false;WEB.linked.clear();WEB.sig=null;try{localStorage.removeItem('vinculoWeb')}catch(e){}
+  try{if(WEB.fb)await WEB.fb.authMod.signOut(WEB.fb.auth)}catch(e){}
+  PANEL=MACROS;buildPanel();ITEMS.forEach(i=>{if(i[0] in MANP){pct[i[0]]=MANP[i[0]];setUI(i[0])}});$('webSt').textContent='Desvinculado: el avance vuelve a cargarse a mano.';
+  const l=lsGet();if(!db&&l){Object.assign(pct,l.pct||{});ITEMS.forEach(i=>setUI(i[0]));paint()}
+}
+$('webBtn').onclick=()=>WEB.on?webDisconnect():webConnect(true);
+$('webModo').addEventListener('click',e=>{const b=e.target.closest('[data-m]');if(b)setMode(b.dataset.m)});
+buildPanel();
+function setUI(id){const a=document.querySelector(`[data-n="${id}"]`),b=document.querySelector(`[data-r="${id}"]`);if(a)a.value=pct[id];if(b)b.value=pct[id]}
+$('items').addEventListener('input',ev=>{const id=ev.target.dataset.r||ev.target.dataset.n;if(!id)return;let v=Math.max(0,Math.min(100,Math.round(+ev.target.value||0)));pct[id]=v;
+  if(ev.target.dataset.r)document.querySelector(`[data-n="${id}"]`).value=v;else document.querySelector(`[data-r="${id}"]`).value=v;paint()});
+$('items').addEventListener('change',ev=>{const id=ev.target.dataset.r||ev.target.dataset.n;if(id)saveItem(id)});
+$('items').addEventListener('click',ev=>{const id=ev.target.dataset.eye;if(!id)return;vis[id]=!vis[id];ev.target.setAttribute('aria-pressed',vis[id]);paint()});
+$('tPend').onclick=e=>{pendMode=(pendMode+1)%3;showPend=pendMode<2;e.target.textContent='Pendiente: '+PM[pendMode];e.target.setAttribute('aria-pressed',showPend);paint()};
+function arqApply(){const b=$('tArq');b.textContent='Arquitectura: '+(arqMode?'visible':'oculta');b.setAttribute('aria-pressed',!!arqMode);for(const it of ITEMS)if('mapr'.includes(it[3])){vis[it[0]]=!!arqMode;const eb=document.querySelector(`[data-eye="${it[0]}"]`);if(eb)eb.setAttribute('aria-pressed',vis[it[0]])}paint()}
+$('tArq').onclick=()=>{arqMode=arqMode?0:1;arqApply()};
+$('tFit').onclick=fit;
+let deco=null,envTex=null,decoLoading=false;
+function skyEnv(){if(envTex)return envTex;const s2=new THREE.Scene();
+  const g=new THREE.SphereGeometry(50,48,24);const pos=g.attributes.position;const col=[];const c=new THREE.Color();
+  for(let i=0;i<pos.count;i++){const y=pos.getY(i)/50;if(y>0)c.setRGB(.55+.25*(1-y),.7+.15*(1-y),.95);else c.setRGB(.42,.38,.32);col.push(c.r,c.g,c.b)}
+  g.setAttribute('color',new THREE.Float32BufferAttribute(col,3));
+  s2.add(new THREE.Mesh(g,new THREE.MeshBasicMaterial({side:THREE.BackSide,vertexColors:true})));
+  const sunD=new THREE.Mesh(new THREE.SphereGeometry(3,16,8),new THREE.MeshBasicMaterial({color:new THREE.Color(30,28,24)}));sunD.position.set(2,32,30).normalize().multiplyScalar(45);s2.add(sunD);
+  const pm=new THREE.PMREMGenerator(renderer);envTex=pm.fromScene(s2,0.02).texture;pm.dispose();return envTex}
+function loadDeco(){if(deco||decoLoading||!M||!M.detalle)return;decoLoading=true;
+  loader.loadAsync(M.detalle).then(g=>{deco=g.scene;deco.traverse(o=>{if(o.isMesh){o.castShadow=o.receiveShadow=true;o.material.envMap=skyEnv();o.material.envMapIntensity=.9;const m=o.material;if(m&&m.name==='Espejo'){m.metalness=1;m.roughness=.02}}});deco.visible=rnd;scene.add(deco);paint()}).catch(()=>{decoLoading=false})}
+function setRender(on){rnd=on;if(on)loadDeco();if(deco)deco.visible=on;scene.environment=null;const ENV=on?skyEnv():null;if(deco)deco.traverse(o=>{if(o.isMesh){o.material.envMap=ENV;o.material.envMapIntensity=.9;o.material.needsUpdate=true}});
+  for(const k of ['cd','sR','ad','ad2']){const m=mats[k];if(!m)continue;m.envMap=ENV;m.envMapIntensity=k==='cd'?1.0:0.35;m.needsUpdate=true}
+  if(mats.cd){mats.cd.metalness=on?0.85:0.25;mats.cd.roughness=on?0.32:0.38}const b=$('tRnd');b.setAttribute('aria-pressed',on);b.textContent='Render final';
+  document.body.classList.toggle('rnd',on);
+  renderer.shadowMap.enabled=on;sun.castShadow=on;sun.intensity=on?2.6:1.5;sun.position.copy(on?new THREE.Vector3(2,32,30):new THREE.Vector3(20,30,25));
+  hemi.intensity=on?1.1:1.15;hemi.color.setHex(on?0xe3eef8:0xffffff);hemi.groundColor.setHex(on?0x7d7562:0x8a9690);
+  renderer.toneMapping=on?THREE.ACESFilmicToneMapping:THREE.NoToneMapping;renderer.toneMappingExposure=on?1.0:1;
+  for(const e of els){e.mesh.castShadow=on;e.mesh.receiveShadow=on;if(e.mesh2){e.mesh2.castShadow=false}}
+  const g=window.__ground;if(g){g.material.transparent=!on;g.material.opacity=on?1:.55;g.material.depthWrite=on;g.material.color.setHex(on?0xb3aa94:0xc9c3b5);g.scale.set(on?3:1,1,on?3:1);g.receiveShadow=on;g.material.needsUpdate=true}
+  scene.traverse(o=>{if(o.material&&!Array.isArray(o.material))o.material.needsUpdate=true});
+  if(on)select(null);bg();paint()}
+$('tRnd').onclick=()=>setRender(!rnd);
+const CUTS={top:{n:[0,-1,0],min:-2,max:9,v:4.0,f:v=>(v>=0?'+':'')+v.toFixed(2).replace('.',',')+' m'},
+ bot:{n:[0,1,0],min:-2,max:9,v:2.9,f:v=>(v>=0?'+':'')+v.toFixed(2).replace('.',',')+' m'},
+ xr:{n:[-1,0,0],min:-1,max:35.5,v:25,f:v=>'x = '+v.toFixed(2).replace('.',',')+' m'},
+ xl:{n:[1,0,0],min:-1,max:35.5,v:9,f:v=>'x = '+v.toFixed(2).replace('.',',')+' m'},
+ yb:{n:[0,0,1],min:-0.5,max:10,v:5,f:v=>'y = '+v.toFixed(2).replace('.',',')+' m'},
+ yf:{n:[0,0,-1],min:-0.5,max:10,v:2,f:v=>'y = '+v.toFixed(2).replace('.',',')+' m'}};
+let cutOn=false;
+for(const k in CUTS){const C=CUTS[k];C.on=false;const n=new THREE.Vector3(...C.n);C.pl=new THREE.Plane(n,0);
+  // keep side: n·p + c >= 0 ; top: -y+v ; bot: y-v ; xr: -x+v ; xl: x-v ; yb (y=-z): z+v ; yf: -z-v
+  C.sg=(k==='top'||k==='xr'||k==='yb')?1:-1;
+  const row=document.querySelector(`#cutbar .cr[data-k="${k}"]`);C.row=row;C.inp=row.querySelector('input');C.lab=row.querySelector('.cv');C.btn=row.querySelector('.cb');
+  C.inp.min=C.min;C.inp.max=C.max;C.inp.value=C.v;
+  C.inp.addEventListener('input',e=>{C.v=+e.target.value;if(!C.on)setCutOn(k,true);else applyCuts()});
+  C.btn.onclick=()=>setCutOn(k,!C.on);}
+function setCutOn(k,on){const C=CUTS[k];C.on=on;C.btn.setAttribute('aria-pressed',on);C.row.classList.toggle('on',on);applyCuts()}
+function activeCuts(){return cutOn?Object.values(CUTS).filter(C=>C.on).map(C=>C.pl):[]}
+function applyCuts(){for(const k in CUTS){const C=CUTS[k];C.pl.constant=C.sg*C.v;C.lab.textContent=C.f(C.v)}
+  renderer.clippingPlanes=activeCuts();needs=true}
+function setCut(v){const C=CUTS.top;C.v=Math.max(C.min,Math.min(C.max,+v));C.inp.value=C.v;setCutOn('top',true)}
+$('tCut').onclick=e=>{const on=e.target.getAttribute('aria-pressed')!=='true';e.target.setAttribute('aria-pressed',on);$('cutbar').hidden=!on;cutOn=on;
+  if(on&&!Object.values(CUTS).some(C=>C.on))setCutOn('top',true);else applyCuts();if(on){$('measbar').hidden=true}};
+$('cutbar').addEventListener('click',e=>{const t=e.target.closest('button');if(!t)return;if(t.dataset.h!==undefined)setCut(t.dataset.h);else if(t.id==='cutAll'){for(const k in CUTS)setCutOn(k,false)}});
+applyCuts();
+
+$('sheetT').onclick=()=>{const o=$('sheet').classList.toggle('open');$('sheetT').setAttribute('aria-expanded',o)};
+
+// picking
+const ray=new THREE.Raycaster(),pt=new THREE.Vector2();let down=null;
+renderer.domElement.addEventListener('pointerdown',e=>down=[e.clientX,e.clientY]);
+renderer.domElement.addEventListener('pointerup',e=>{
+  if(!down||Math.hypot(e.clientX-down[0],e.clientY-down[1])>5)return;
+  const r=renderer.domElement.getBoundingClientRect();pt.set((e.clientX-r.left)/r.width*2-1,-(e.clientY-r.top)/r.height*2+1);
+  ray.setFromCamera(pt,cam);const hit=ray.intersectObjects(els.filter(x=>x.mesh.visible).map(x=>x.mesh),false).find(h=>renderer.clippingPlanes.every(p=>p.distanceToPoint(h.point)>=-1e-3));
+  if(measOn){measClick(hit,e);return}
+  select(hit?hit.object.userData.e:null);
+});
+let measOn=false,mPend=null;const MEAS=[];const mGroup=new THREE.Group();mGroup.renderOrder=999;scene.add(mGroup);
+const mPtMat=new THREE.PointsMaterial({color:0xff6f59,size:9,sizeAttenuation:false,depthTest:false,transparent:true});
+const mLnMat=new THREE.LineBasicMaterial({color:0xff6f59,depthTest:false,transparent:true});
+const fmt=v=>v.toFixed(3).replace('.',',');
+function mkPt(p){const g=new THREE.BufferGeometry().setFromPoints([p]);const o=new THREE.Points(g,mPtMat);o.renderOrder=999;mGroup.add(o);return o}
+function snap(hit,ev){const p=hit.point.clone();const m=hit.object;if(!hit.face)return p;const pos=m.geometry.attributes.position;
+  const r=renderer.domElement.getBoundingClientRect();let best=null,bd=14;
+  for(const i of [hit.face.a,hit.face.b,hit.face.c]){const v=new THREE.Vector3().fromBufferAttribute(pos,i).applyMatrix4(m.matrixWorld);
+    const s=v.clone().project(cam);const sx=(s.x+1)/2*r.width+r.left,sy=(1-s.y)/2*r.height+r.top;const d=Math.hypot(sx-ev.clientX,sy-ev.clientY);
+    if(d<bd){bd=d;best=v}}
+  return best||p}
+function measClick(hit,ev){if(!hit)return;const p=snap(hit,ev);
+  if(!mPend){mPend={a:p,pa:mkPt(p)};$('mtxt').textContent='Primer punto marcado. Tocá el segundo punto.';needs=true;return}
+  const a=mPend.a,b=p;const pb=mkPt(b);const ln=new THREE.Line(new THREE.BufferGeometry().setFromPoints([a,b]),mLnMat);ln.renderOrder=999;mGroup.add(ln);
+  const lab=document.createElement('div');lab.className='mlab';const d=a.distanceTo(b);lab.textContent=fmt(d)+' m';view.appendChild(lab);
+  const M={a,b,objs:[mPend.pa,pb,ln],lab};MEAS.push(M);mPend=null;
+  const dx=Math.abs(b.x-a.x),dy=Math.abs(b.z-a.z),dz=Math.abs(b.y-a.y);
+  $('mtxt').innerHTML=`Distancia: <b>${fmt(d)} m</b><br>ΔX ${fmt(dx)} · ΔY ${fmt(dy)} · ΔZ ${fmt(dz)} m<br><small>Tocá otros dos puntos para una nueva medida.</small>`;needs=true}
+function updLabels(){const r=view.getBoundingClientRect(),c=renderer.domElement.getBoundingClientRect();
+  for(const M of MEAS){const m=M.a.clone().add(M.b).multiplyScalar(.5).project(cam);const vis=m.z<1;M.lab.style.display=vis?'':'none';
+    M.lab.style.left=((m.x+1)/2*c.width+c.left-r.left)+'px';M.lab.style.top=((1-m.y)/2*c.height+c.top-r.top)+'px'}}
+function rmMeas(M){M.objs.forEach(o=>{mGroup.remove(o);o.geometry.dispose()});M.lab.remove()}
+$('mUndo').onclick=()=>{if(mPend){mGroup.remove(mPend.pa);mPend=null}else{const M=MEAS.pop();if(M)rmMeas(M)}$('mtxt').textContent='Tocá dos puntos del modelo para medir.';needs=true};
+$('mClr').onclick=()=>{if(mPend){mGroup.remove(mPend.pa);mPend=null}while(MEAS.length)rmMeas(MEAS.pop());$('mtxt').textContent='Tocá dos puntos del modelo para medir. Los puntos se ajustan a los vértices cercanos.';needs=true};
+$('tMed').onclick=e=>{measOn=e.target.getAttribute('aria-pressed')!=='true';e.target.setAttribute('aria-pressed',measOn);$('measbar').hidden=!measOn;
+  if(measOn){$('cutbar').hidden=true;select(null)}else if($('tCut').getAttribute('aria-pressed')==='true')$('cutbar').hidden=false;
+  renderer.domElement.style.cursor=measOn?'crosshair':'';needs=true};
+function select(e){selected=e;const p=$('pop');
+  if(!e){p.style.display='none';paint();return}
+  $('popT').textContent=e.nombre;const it=ITEMS.find(i=>i[0]===e.it);
+  $('popD').textContent=`${it?it[1]:''} · ${e.piso}${e.vol?' · '+e.vol.toFixed(3)+' m³':''}${e.mat?' · '+e.mat:''}`;
+  const s=ovr[e.id]||'auto';p.querySelectorAll('[data-s]').forEach(b=>b.classList.toggle('on',b.dataset.s===s));
+  p.style.display='block';paint();}
+$('popX').onclick=()=>select(null);
+$('pop').addEventListener('click',ev=>{const s=ev.target.dataset.s;if(!s||!selected)return;if(s==='auto')delete ovr[selected.id];else ovr[selected.id]=s;saveOvr(selected.id);select(selected)});
+
+// storage
+let db=null;const stEl=$('st');
+function lsGet(){try{return JSON.parse(localStorage.getItem('avanceRC')||'null')}catch(e){return null}}
+function lsSet(){try{localStorage.setItem('avanceRC',JSON.stringify({pct:Object.assign({},pct,MANP),ovr}))}catch(e){}}
+const today=()=>{const d=new Date();return d.getFullYear()+'-'+String(d.getMonth()+1).padStart(2,'0')+'-'+String(d.getDate()).padStart(2,'0')};
+async function saveItem(id){if(WEB.on&&WEB.mode==='web'&&WEB.linked.has(id))return;MANP[id]=pct[id];if(!db){lsSet();return}try{await db.doc('avance/'+id).set({pct:pct[id],fecha:today()});stEl.textContent='Guardado '+new Date().toLocaleTimeString()}catch(e){stEl.textContent='No se pudo guardar: '+e.message}}
+async function saveOvr(id){if(!db){lsSet();return}try{const d=db.doc('estado/'+id);if(ovr[id])await d.set({s:ovr[id]});else await d.delete();stEl.textContent='Guardado '+new Date().toLocaleTimeString()}catch(e){stEl.textContent='No se pudo guardar: '+e.message}}
+async function connect(){
+  const t=setTimeout(()=>{if(!db)stEl.textContent='Versión web: el avance se guarda en este dispositivo.'},10000);
+  try{db=window.claude?await window.claude.use('db'):null}catch(e){db=null}
+  clearTimeout(t);
+  if(!db){const l=lsGet();if(l){Object.assign(pct,l.pct||{});Object.assign(MANP,l.pct||{});Object.assign(ovr,l.ovr||{})}ITEMS.forEach(i=>setUI(i[0]));paint();stEl.textContent='Versión web: el avance se guarda en este dispositivo.';return}
+  stEl.textContent='Conectado. El avance se guarda en línea.';
+  db.collection('avance').onSnapshot(s=>{for(const d of s.docs){const v=d.data();if(v&&typeof v.pct==='number'&&d.id in pct){MANP[d.id]=v.pct;if(!(WEB.on&&WEB.mode==='web'&&WEB.linked.has(d.id))){pct[d.id]=v.pct;setUI(d.id)}}}paint()},e=>stEl.textContent='Error leyendo avance: '+e.message);
+  db.collection('estado').onSnapshot(s=>{for(const k in ovr)delete ovr[k];for(const d of s.docs){const v=d.data();if(v&&(v.s==='hecho'||v.s==='pend'))ovr[d.id]=v.s}paint()},()=>{});
+}
+
+// load
+let M={};
+const parts=[['estructura','elementos.json'],['mamposteria','mamposteria.json'],['chapas','chapas.json'],['arquitectura_el','arquitectura_el.json'],['pintura','pintura.json'],['aa','aa.json'],['cloacal','cloacal.json'],['cloacalpb','cloacalpb.json'],['electrica','electrica.json'],['telgopor','telgopor.json'],['pluvial','pluvial.json'],['zingueria','zingueria.json'],['seco','seco.json'],['cielsus','cielsus.json'],['losa_vig','losa_vig.json'],['losa_bov','losa_bov.json'],['losa_capa','losa_capa.json'],['contpb','contpb.json'],['carppb','carppb.json'],['carppa','carppa.json'],['muebles','muebles.json'],['mesadas','mesadas.json'],['artefactos','artefactos.json'],['tanques','tanques.json'],['roperos','roperos.json'],['fundext','fundext.json']];
+fetch('modelos.json?v='+Date.now()).then(r=>r.json()).then(m=>{M=m;return Promise.all(parts.map(([g,j])=>Promise.all([fetch(j+'?v='+Date.now()).then(r=>r.json()),loader.loadAsync(M[g])])))}).then(loaded=>{
+  const info={};
+  struct=new THREE.Group();scene.add(struct);
+  for(const [meta,g] of loaded){
+    struct.add(g.scene);
+    for(const [id,it,nombre,piso,vol,mat] of meta)info[id]={id,it,nombre,piso,vol,mat};
+  }
+  const nodes={};struct.traverse(o=>{if(o.isMesh&&info[o.name])nodes[o.name]=o;else if(o.isMesh&&o.parent&&info[o.parent.name])nodes[o.parent.name]=o});
+  for(const id in info){const m=nodes[id];if(!m)continue;const e=info[id];const it=ITEMS.find(i=>i[0]===e.it);if(!it)continue;
+    e.k=it[3];e.mesh=m;m.userData.e=e;
+    e.edge=(e.k==='m'||e.k==='a'||e.k==='p'||e.k==='c'||e.k==='i')?new THREE.Object3D():new THREE.LineSegments(new THREE.EdgesGeometry(m.geometry,30),edgeP);m.add(e.edge);
+    (byItem[e.it]=byItem[e.it]||[]).push(e);els.push(e);byId[id]=e}
+  const RC={rg:0x9c978d,rf:0xdcd8cf};
+  const mkFill=(e,mDbase,order)=>{const g=e.mesh.geometry;g.computeBoundingBox();e.y0=g.boundingBox.min.y;e.y1=g.boundingBox.max.y;
+    e.pD=new THREE.Plane(new THREE.Vector3(0,1,0),0);e.pP=new THREE.Plane(new THREE.Vector3(0,-1,0),0);
+    e.mD=mDbase.clone();e.mD.clippingPlanes=[e.pD];e.mD.polygonOffset=true;e.mD.polygonOffsetFactor=0;e.mD.polygonOffsetUnits=-order*4;
+    e.mP=mats.pp.clone();e.mP.clippingPlanes=[e.pP];e.mO=mats.po.clone();e.mO.clippingPlanes=[e.pP];e.mO.polygonOffset=true;e.mO.polygonOffsetFactor=0;e.mO.polygonOffsetUnits=-order*4;
+    e.mesh2=new THREE.Mesh(g,e.mP);e.mesh.parent.add(e.mesh2);e.mesh2.position.copy(e.mesh.position);e.mesh2.quaternion.copy(e.mesh.quaternion);e.mesh2.scale.copy(e.mesh.scale)};
+  let rgPrev=null;
+  for(const k of ['pintI','pintE'])for(const e of (byItem[k]||[])){
+    mkFill(e,mats.pd,3);
+    const lvl=/SUP/.test(e.nombre)?'SUP':/ PA/.test(e.nombre)?'PA':'PB';
+    for(const [pre,ord] of [['rg',1],['rf',2]]){const it2=pre+lvl;
+      const r={id:pre.toUpperCase()+'_'+e.id,it:it2,nombre:e.nombre.replace('Pintura',pre==='rg'?'Revoque grueso':'Revoque fino'),piso:e.piso,vol:0,mat:'',k:'r'};
+      const mm=new THREE.Mesh(e.mesh.geometry,mats.pp);e.mesh.parent.add(mm);mm.position.copy(e.mesh.position);mm.quaternion.copy(e.mesh.quaternion);mm.scale.copy(e.mesh.scale);
+      r.mesh=mm;mm.userData.e=r;r.edge=new THREE.Object3D();mm.add(r.edge);
+      mkFill(r,new THREE.MeshStandardMaterial({color:RC[pre],roughness:.95,flatShading:false,side:THREE.DoubleSide}),ord);r.pU=new THREE.Plane(new THREE.Vector3(0,-1,0),1e3);r.mD.clippingPlanes.push(r.pU);r.up=e;if(pre==='rf')rgPrev.up=r;else rgPrev=r;
+      (byItem[it2]=byItem[it2]||[]).push(r);els.push(r);byId[r.id]=r}}
+  for(const k in byItem)byItem[k].forEach((e,i)=>e.rank=i);
+  {const gp=new THREE.PlaneGeometry(37.8,19.8);gp.rotateX(-Math.PI/2);const gm=window.__ground=new THREE.Mesh(gp,new THREE.MeshStandardMaterial({color:0xc9c3b5,roughness:1,transparent:true,opacity:.55,depthWrite:false,polygonOffset:true,polygonOffsetFactor:2,polygonOffsetUnits:2}));gm.position.set(15.7,0.03,-5.85);gm.renderOrder=-1;struct.add(gm)}
+  $("load").remove();fit();paint();connect().then(()=>{try{if(EMBED||localStorage.getItem("vinculoWeb")==="1")webConnect(false)}catch(e){}});
+}).catch(e=>{$('load').textContent='No se pudo cargar el modelo: '+e.message});
+}
+</script>
+</body>
+</html>
