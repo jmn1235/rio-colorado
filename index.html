@@ -1190,6 +1190,8 @@ select.cp-in{padding:4px 2px;}
    pinta el avance certificado. Asignación ítem del modelo → rubro en Datos y
    configuración (config/modelo3d) y vínculo opcional por ítem del cómputo
    (campo modelo3d). La versión online se ve debajo de "Cerrar sesión".
+   Versión 7.8.1 · Visor 3D: el zoom con la rueda del mouse va hacia donde apunta
+   el cursor y tiene límites, para no meterse dentro del modelo ni perderlo de vista.
    ========================================================= */
 
 /* =========================================================
@@ -3606,7 +3608,7 @@ function exportarExcel(){
    Todo corre en el navegador: no hay servidor ni costo. */
 const RESPALDO_FORMATO='magna-rio-colorado';
 const RESPALDO_VERSION=2;
-const APP_VERSION='7.8';
+const APP_VERSION='7.8.1';
 const RESPALDO_CORREO='juliomonti91@gmail.com';   // solo esta cuenta respalda en Drive
 const RESPALDO_CARPETA='RioColorado';
 const RESPALDO_PREFIJO='Rio_Colorado_respaldo_';
