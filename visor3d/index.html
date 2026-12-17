@@ -235,7 +235,23 @@ const scene=new THREE.Scene();
 const cam=new THREE.PerspectiveCamera(40,1,0.1,500);
 const ctl=new OrbitControls(cam,renderer.domElement); ctl.enableDamping=true;
 /* Zoom con la rueda: va hacia donde apunta el mouse y tiene límites (en fit), para no meterse dentro del modelo ni alejarse hasta que desaparezca */
-ctl.zoomToCursor=true; ctl.zoomSpeed=0.8;
+/* La rueda la maneja el visor y no OrbitControls: three r160 divide el giro por (100*(devicePixelRatio|0)), y con el
+   zoom de Chrome por debajo de 100 % eso da 0 y cada giro salta de golpe al límite. Acá cada "clic" de la rueda
+   acerca o aleja ~6 % hacia el punto que señala el mouse; los trackpads (giros chicos) quedan suaves.
+   Se intercepta en captura sobre el contenedor, así el pellizco del celular sigue en manos de OrbitControls. */
+(function(){const cv=renderer.domElement,ray=new THREE.Vector3(),fw=new THREE.Vector3();
+cv.parentElement.addEventListener('wheel',ev=>{if(ev.target!==cv)return;ev.preventDefault();ev.stopPropagation();
+  let d=ev.deltaY*(ev.deltaMode===1?33:ev.deltaMode===2?400:1);d=Math.max(-100,Math.min(100,d));if(!d)return;
+  const dist=cam.position.distanceTo(ctl.target);
+  const nd=THREE.MathUtils.clamp(dist*Math.pow(0.94,-d/100),ctl.minDistance||0,ctl.maxDistance||Infinity);
+  if(Math.abs(nd-dist)<1e-6)return;
+  const r=cv.getBoundingClientRect();
+  ray.set((ev.clientX-r.left)/r.width*2-1,-((ev.clientY-r.top)/r.height)*2+1,0.5).unproject(cam).sub(cam.position).normalize();
+  cam.getWorldDirection(fw);
+  cam.position.addScaledVector(ray,(dist-nd)/Math.max(ray.dot(fw),0.2));
+  ctl.target.copy(cam.position).addScaledVector(fw,nd);
+  ctl.update();needs=true;
+},{capture:true,passive:false})})();
 scene.add(new THREE.HemisphereLight(0xffffff,0x8a9690,1.15));
 const hemi=scene.children[scene.children.length-1];const sun=new THREE.DirectionalLight(0xffffff,1.5); sun.position.set(20,30,25); scene.add(sun);
 renderer.shadowMap.type=THREE.PCFSoftShadowMap;sun.shadow.mapSize.set(innerWidth<900?2048:4096,innerWidth<900?2048:4096);Object.assign(sun.shadow.camera,{left:-26,right:26,top:26,bottom:-26,near:1,far:120});sun.shadow.bias=-0.0004;sun.shadow.normalBias=0.03;sun.target.position.set(17,0,-5);scene.add(sun.target);

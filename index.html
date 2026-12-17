@@ -1192,6 +1192,8 @@ select.cp-in{padding:4px 2px;}
    (campo modelo3d). La versión online se ve debajo de "Cerrar sesión".
    Versión 7.8.1 · Visor 3D: el zoom con la rueda del mouse va hacia donde apunta
    el cursor y tiene límites, para no meterse dentro del modelo ni perderlo de vista.
+   Versión 7.8.2 · Visor 3D: la rueda del mouse acerca/aleja ~6 % por clic, también con
+   el zoom de Chrome por debajo de 100 % (antes cada giro saltaba al límite).
    ========================================================= */
 
 /* =========================================================
@@ -3608,7 +3610,7 @@ function exportarExcel(){
    Todo corre en el navegador: no hay servidor ni costo. */
 const RESPALDO_FORMATO='magna-rio-colorado';
 const RESPALDO_VERSION=2;
-const APP_VERSION='7.8.1';
+const APP_VERSION='7.8.2';
 const RESPALDO_CORREO='juliomonti91@gmail.com';   // solo esta cuenta respalda en Drive
 const RESPALDO_CARPETA='RioColorado';
 const RESPALDO_PREFIJO='Rio_Colorado_respaldo_';
