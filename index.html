@@ -628,6 +628,7 @@ select.cp-in{padding:4px 2px;}
               <div class="field col-2" id="a-marcaton-caja" style="display:none;"><div class="caja-calc" id="a-marcaton-detalle"></div></div>
               <div class="field col-2"><label for="a-notas">Notas</label><input type="text" id="a-notas" placeholder="Opcional"></div>
             </div>
+            <div id="a-historial" class="nc-box" style="display:none;"></div>
             <div class="btn-row" style="margin-top:18px;"><button type="submit" class="btn btn-primary">Guardar aporte</button><button type="button" class="btn" id="a-cancelar" style="display:none;">Cancelar edición</button></div>
           </form>
         </div>
@@ -652,6 +653,7 @@ select.cp-in{padding:4px 2px;}
             <div class="field"><label for="ar-usdmax">USD hasta</label><input type="number" id="ar-usdmax" step="1" min="0" placeholder="Sin tope"></div>
             <div class="field"><label for="ar-arsmin">Pesos desde</label><input type="number" id="ar-arsmin" step="1" min="0" placeholder="0"></div>
             <div class="field"><label for="ar-arsmax">Pesos hasta</label><input type="number" id="ar-arsmax" step="1" min="0" placeholder="Sin tope"></div>
+            <div class="field"><label for="ar-rev">Revisión</label><select id="ar-rev"><option value="">Todo</option><option value="pend">Sin revisar</option><option value="rev">Revisados</option></select></div>
             <button type="button" class="btn btn-ghost btn-sm" id="ar-limpiar">Limpiar filtros</button>
           </div>
           <div class="table-wrap" id="tabla-aportes"></div>
@@ -881,8 +883,9 @@ select.cp-in{padding:4px 2px;}
         <div class="table-wrap" id="tabla-gastos"></div>
       </div>
       <div class="panel" id="panel-revision">
-        <div class="panel-head"><div><div class="panel-title">Revisión cruzada</div><p class="panel-sub">Los gastos cuentan desde que se cargan. Cada carga nueva o editada queda sin revisar hasta que la revisa el otro socio.</p></div></div>
+        <div class="panel-head"><div><div class="panel-title">Revisión cruzada</div><p class="panel-sub">Los gastos y los aportes al fondo cuentan desde que se cargan. Cada carga nueva o editada queda sin revisar hasta que la revisa el otro socio.</p></div></div>
         <div id="rev-cuerpo"></div>
+        <div id="rev-aportes"></div>
       </div>
     </section>
 
@@ -1235,6 +1238,7 @@ select.cp-in{padding:4px 2px;}
    Versión 8.0 · Revisión cruzada de gastos (Julio ↔ José, sin bloquear): lo
    cargado o editado queda "sin revisar" hasta que lo revisa el otro; historial
    de cambios por gasto y alertas automáticas (Gastos → Revisión).
+   Versión 8.1 · Los aportes al fondo también se revisan en forma cruzada.
    ========================================================= */
 
 /* =========================================================
@@ -1416,7 +1420,8 @@ const Store = {
     if(i>=0){ p.id=this.presupuesto[i].id; this.presupuesto[i]=p; } else { p.id=this.nuevoId(); this.presupuesto.push(p); }
     this._sync('presupuesto',p); return p; },
   borrarPresu(id){ this.presupuesto=this.presupuesto.filter(p=>p.id!==id); this._sync('presupuesto',{id},true); },
-  guardarAporte(a){ if(a.id){ const i=this.aportes.findIndex(x=>x.id===a.id); if(i>=0){ this.aportes[i]=a; this._sync('aportes',a); return a; } }
+  guardarAporte(a){ if(a.id){ const i=this.aportes.findIndex(x=>x.id===a.id); if(i>=0){ prepararRevisionAporte(a,this.aportes[i]); this.aportes[i]=a; this._sync('aportes',a); return a; } }
+    prepararRevisionAporte(a,null);
     a.id=this.nuevoId(); this.aportes.push(a); this._sync('aportes',a); return a; },
   borrarAporte(id){ this.aportes=this.aportes.filter(a=>a.id!==id); this._sync('aportes',{id},true); },
   guardarProv(p){ if(p.id){ const i=this.proveedores.findIndex(x=>x.id===p.id); if(i>=0){ this.proveedores[i]=p; this._sync('proveedores',p); return p; } }
@@ -2475,10 +2480,10 @@ function editarAporte(id){ const a=Store.aportes.find(x=>x.id===id); if(!a)retur
   document.getElementById('a-marcaton').checked=!!a.marcaton;
   document.getElementById('a-monto').value=brutoARSAporte(a); document.getElementById('a-cot').value=a.cotizacion||'';
   document.getElementById('a-medio').value=a.medio||'Transferencia'; document.getElementById('a-notas').value=a.notas||'';
-  document.getElementById('a-cancelar').style.display='inline-flex'; actualizarMarcaton(); irA('socios','aportes'); window.scrollTo({top:0,behavior:'smooth'}); }
+  document.getElementById('a-cancelar').style.display='inline-flex'; actualizarMarcaton(); renderHistorialAporte(a); irA('socios','aportes'); window.scrollTo({top:0,behavior:'smooth'}); }
 function limpiarFormAporte(){ const f=document.getElementById('form-aporte'); f.reset();
   document.getElementById('a-id').value=''; document.getElementById('a-fecha').value=hoyISO(); document.getElementById('a-usd').value='—';
-  document.getElementById('a-cancelar').style.display='none'; actualizarMarcaton(); buscarCotizacion(hoyISO(),'a-cot','a-cot-hint'); }
+  document.getElementById('a-cancelar').style.display='none'; actualizarMarcaton(); renderHistorialAporte(null); buscarCotizacion(hoyISO(),'a-cot','a-cot-hint'); }
 
 /* ---------- GASTOS ---------- */
 function poblarSelect(sel,ops,ph){ if(!sel)return; sel.innerHTML=(ph?'<option value="">'+esc(ph)+'</option>':'')+ops.map(o=>'<option>'+esc(o)+'</option>').join(''); }
@@ -3659,7 +3664,7 @@ function exportarExcel(){
    Todo corre en el navegador: no hay servidor ni costo. */
 const RESPALDO_FORMATO='magna-rio-colorado';
 const RESPALDO_VERSION=2;
-const APP_VERSION='8.0';
+const APP_VERSION='8.1';
 const RESPALDO_CORREO='juliomonti91@gmail.com';   // solo esta cuenta respalda en Drive
 const RESPALDO_CARPETA='RioColorado';
 const RESPALDO_PREFIJO='Rio_Colorado_respaldo_';
@@ -5808,11 +5813,13 @@ function filasAportesRealizados(){
 function leerFiltroAportes(){
   const v=id=>{ const e=document.getElementById(id); return e?e.value:''; };
   AR_FILTRO=Object.assign(AR_FILTRO,{socio:v('ar-socio'),origen:v('ar-origen'),desde:v('ar-desde'),hasta:v('ar-hasta'),
-    usdMin:v('ar-usdmin'),usdMax:v('ar-usdmax'),arsMin:v('ar-arsmin'),arsMax:v('ar-arsmax')});
+    usdMin:v('ar-usdmin'),usdMax:v('ar-usdmax'),arsMin:v('ar-arsmin'),arsMax:v('ar-arsmax'),rev:v('ar-rev')});
 }
 function pasaFiltroAportes(f){
   const F=AR_FILTRO, num=x=>x===''||x==null?null:Number(x);
   if(F.socio&&f.socio!==F.socio) return false;
+  if(F.rev==='pend'&&!sinRevisar(f.obj)) return false;
+  if(F.rev==='rev'&&!(f.obj.revision&&f.obj.revision.estado==='revisado')) return false;
   if(F.origen==='fondo'&&f.clase!=='aporte') return false;
   if(F.origen==='marcaton'&&f.origen!=='marcaton') return false;
   if(F.origen==='gasto'&&f.clase!=='gasto') return false;
@@ -5841,11 +5848,11 @@ function renderTablaAportesRealizados(){
   let h='<table><thead><tr><th>Fecha</th><th>Socio</th><th>Origen</th><th class="money">Pesos</th><th class="money">USD</th><th></th></tr></thead><tbody>';
   if(!filas.length) h+='<tr><td colspan="6" style="text-align:center;color:var(--n-500);padding:18px;">Ningún movimiento coincide con los filtros.</td></tr>';
   vis.forEach(f=>{ const a=f.obj;
-    if(f.clase==='aporte') h+='<tr><td>'+fmtFecha(a.fecha)+'</td><td><span class="tag socio">'+esc(a.socio)+'</span></td><td><span class="tag verde">Aporte al fondo</span>'+(a.marcaton?' <span class="tag marron">MARCATON</span>':'')+'</td>'
+    if(f.clase==='aporte') h+='<tr><td>'+fmtFecha(a.fecha)+'</td><td><span class="tag socio">'+esc(a.socio)+'</span></td><td><span class="tag verde">Aporte al fondo</span>'+(a.marcaton?' <span class="tag marron">MARCATON</span>':'')+tagRevision([a])+'</td>'
       +'<td class="money" style="font-weight:400;">'+fmtARS(a.montoARS||0,2)+(a.marcaton&&a.montoBrutoARS?'<div style="font-size:11px;color:var(--n-500);">pagado '+fmtARS(a.montoBrutoARS,2)+'</div>':'')+'</td>'
       +'<td class="money">'+fmtUSD(a.montoUSD||0)+'</td>'
       +'<td style="text-align:right;white-space:nowrap;"><button class="btn btn-ghost btn-sm" data-aedit="'+esc(a.id)+'">Editar</button><button class="btn btn-ghost btn-sm" data-adel="'+esc(a.id)+'" style="color:#9E2B25;">Borrar</button></td></tr>';
-    else h+='<tr><td>'+fmtFecha(a.fecha)+'</td><td><span class="tag socio">'+esc(a.financia)+'</span></td><td><span class="tag marron">Pagó '+esc(a.rubro)+'</span></td><td class="money" style="font-weight:400;">'+fmtARS(a.montoARS||0,2)+'</td><td class="money">'+fmtUSD(a.montoUSD||0)+'</td>'
+    else h+='<tr><td>'+fmtFecha(a.fecha)+'</td><td><span class="tag socio">'+esc(a.financia)+'</span></td><td><span class="tag marron">Pagó '+esc(a.rubro)+'</span>'+tagRevision([a])+'</td><td class="money" style="font-weight:400;">'+fmtARS(a.montoARS||0,2)+'</td><td class="money">'+fmtUSD(a.montoUSD||0)+'</td>'
       +'<td style="text-align:right;"><button class="btn btn-ghost btn-sm" data-gedit="'+esc(a.id)+'">Ver gasto</button></td></tr>'; });
   h+='</tbody>'+(filas.length?'<tfoot><tr><td colspan="3"><strong>Total</strong> · '+filas.length+' movimiento(s)'+(filas.length<todas.length?' filtrados de '+todas.length:'')+'</td><td class="money">'+fmtARS(tARS,2)+'</td><td class="money">'+fmtUSD(tUSD)+'</td><td></td></tr></tfoot>':'')+'</table>';
   if(filas.length>vis.length) h+='<div class="ar-mas"><button type="button" class="btn btn-sm" id="ar-mas">Ver más ▾ <span>(quedan '+(filas.length-vis.length)+')</span></button></div>';
@@ -6055,12 +6062,13 @@ function renderRevision(){
 }
 /* Contadores: pestaña Revisión, botón Gastos del menú y aviso en el tablero */
 function avisosRevision(){
-  const n=cargasQueReviso().length, a=cargasConAlertas().length;
+  const nG=cargasQueReviso().length, nA=aportesQueReviso().length, n=nG+nA, a=cargasConAlertas().length;
   const sn=document.querySelector('[data-subn="gastos:revision"]'); if(sn) sn.textContent=(n+a)?String(n+a):'';
   const nb=document.querySelector('.nav-btn[data-view="gastos"]');
-  if(nb){ let b=nb.querySelector('.nav-badge'); if(!b){ b=document.createElement('span'); b.className='nav-badge'; nb.appendChild(b); } b.textContent=n?String(n):''; b.style.display=n?'':'none'; b.title=n?n+' carga(s) para revisar':''; }
+  if(nb){ let b=nb.querySelector('.nav-badge'); if(!b){ b=document.createElement('span'); b.className='nav-badge'; nb.appendChild(b); } b.textContent=n?String(n):''; b.style.display=n?'':'none'; b.title=n?n+' para revisar':''; }
   const av=document.getElementById('aviso-revision');
-  if(av) av.innerHTML=n?'<div class="aviso marron"><div><strong>Tenés '+n+' carga(s) de gastos para revisar.</strong> Las cargó o editó el otro socio. <button class="btn btn-sm" id="btn-ir-revision" style="margin-left:8px;">Ir a revisar</button></div></div>':'';
+  const partes=[nG?nG+' carga(s) de gastos':'',nA?nA+' aporte(s) al fondo':''].filter(Boolean).join(' y ');
+  if(av) av.innerHTML=n?'<div class="aviso marron"><div><strong>Tenés '+partes+' para revisar.</strong> Los cargó o editó el otro socio. <button class="btn btn-sm" id="btn-ir-revision" style="margin-left:8px;">Ir a revisar</button></div></div>':'';
   const bi=document.getElementById('btn-ir-revision'); if(bi) bi.addEventListener('click',()=>irA('gastos','revision'));
 }
 /* Historial en el formulario al editar */
@@ -6068,18 +6076,72 @@ function textoValorRev(k,v){ if(v===null||v===undefined||v==='') return '—'; i
 function renderHistorialGasto(g){
   const box=document.getElementById('g-historial'); if(!box) return;
   if(!g){ box.innerHTML=''; box.style.display='none'; return; }
-  const h=Array.isArray(g.historial)?g.historial:[];
-  const est=!g.revision?'<span class="tag">Anterior a la revisión</span>':(sinRevisar(g)?'<span class="tag rojo">Sin revisar</span> · la tiene que revisar '+(responsableDe(g)==='Julio'?'José':responsableDe(g)==='Jose'?'Julio':'el otro socio'):'<span class="tag verde">Revisado</span> por '+esc(g.revision.por)+' el '+fmtFechaHora(g.revision.el));
-  const nombre=k=>(CAMPOS_REVISION.find(c=>c[0]===k)||[k,k])[1];
-  let html='<div class="nc-tit">Revisión e historial</div><p class="panel-sub" style="margin-bottom:8px;">'+est+'</p>';
-  if(!h.length) html+='<p class="panel-sub">Sin historial: se cargó antes de la versión 8.0.</p>';
-  else html+='<ul class="rev-hist">'+h.slice().reverse().map(x=>'<li><span>'+fmtFechaHora(x.el)+'</span> <strong>'+esc(x.por)+'</strong> '
-    +(x.accion==='carga'?'lo cargó':x.accion==='revision'?'lo revisó':'lo editó: '+Object.keys(x.cambios||{}).map(k=>esc(nombre(k))+' '+esc(textoValorRev(k,x.cambios[k][0]))+' → '+esc(textoValorRev(k,x.cambios[k][1]))).join('; '))+'</li>').join('')+'</ul>';
-  box.innerHTML=html; box.style.display='';
+  box.innerHTML=htmlHistorial(g,CAMPOS_REVISION,'8.0'); box.style.display='';
 }
 function fmtFechaHora(iso){ if(!iso) return '—'; const d=new Date(iso); if(isNaN(d)) return String(iso);
   return d.toLocaleDateString('es-AR',{day:'2-digit',month:'2-digit',year:'2-digit'})+' '+d.toLocaleTimeString('es-AR',{hour:'2-digit',minute:'2-digit'}); }
 function tagRevision(gs){ return gs.some(sinRevisar)?' <span class="tag rojo" title="La tiene que revisar el otro socio">Sin revisar</span>':''; }
+/* ---------- v8.1: los aportes al fondo también se revisan en forma cruzada ---------- */
+const CAMPOS_REV_APORTE=[['fecha','Fecha'],['socio','Socio'],['montoARS','Monto acreditado'],['montoBrutoARS','Monto pagado'],['marcaton','MARCATON'],['cotizacion','Dólar'],['medio','Medio']];
+function prepararRevisionAporte(a,prev){
+  const por=quienSoy(), el=new Date().toISOString();
+  if(!prev){ if(a.revision) return a; a.cargadoPor=a.cargadoPor||por; a.revision={estado:'pendiente'}; a.historial=[{el,por,accion:'carga'}]; return a; }
+  ['revision','historial','editadoPor','cargadoPor'].forEach(k=>{ if(a[k]===undefined&&prev[k]!==undefined) a[k]=prev[k]; });
+  const cambios={};
+  CAMPOS_REV_APORTE.forEach(([k])=>{ if(normRev(prev[k])!==normRev(a[k])) cambios[k]=[prev[k]===undefined?null:prev[k],a[k]===undefined?null:a[k]]; });
+  if(!Object.keys(cambios).length) return a;
+  a.historial=(Array.isArray(prev.historial)?prev.historial:[]).concat([{el,por,accion:'edicion',cambios}]).slice(-60);
+  a.editadoPor=por; a.revision={estado:'pendiente',reabierto:!!(prev.revision&&prev.revision.estado==='revisado')};
+  return a;
+}
+function aportesParaRevisar(){ return Store.aportes.filter(sinRevisar).sort((a,b)=>(b.fecha||'').localeCompare(a.fecha||'')||momentoDeId(b.id)-momentoDeId(a.id)); }
+function aportesQueReviso(){ return aportesParaRevisar().filter(puedoRevisar); }
+async function marcarAportesRevisados(ids){
+  const por=quienSoy(), el=new Date().toISOString();
+  const ops=aportesQueReviso().filter(a=>ids.indexOf(a.id)>=0).map(a=>opSet('aportes',Object.assign({},a,{revision:{estado:'revisado',por,el},historial:(a.historial||[]).concat([{el,por,accion:'revision'}]).slice(-60)})));
+  if(!ops.length){ toast('No hay aportes que puedas revisar en lo elegido',true); return 0; }
+  await escribirOps(ops); return ops.length;
+}
+const REV_SEL_AP=new Set();
+function filaAporteRev(a,conCheck){
+  return '<tr>'+(conCheck?'<td style="width:34px;"><input type="checkbox" data-revap="'+esc(a.id)+'"'+(REV_SEL_AP.has(a.id)?' checked':'')+'></td>':'')
+    +'<td>'+fmtFecha(a.fecha)+'</td><td><span class="tag socio">'+esc(a.socio)+'</span>'+(a.marcaton?' <span class="tag marron">MARCATON</span>':'')+'</td>'
+    +'<td class="money">'+fmtARS(a.montoARS||0,2)+'</td><td class="money">'+fmtUSD(a.montoUSD||0)+'</td><td>'+esc(responsableDe(a))+(a.revision&&a.revision.reabierto?' <span class="tag marron">editado</span>':'')+'</td>'
+    +'<td style="text-align:right;"><button class="btn btn-ghost btn-sm" data-revverap="'+esc(a.id)+'">Ver</button></td></tr>';
+}
+function renderRevisionAportes(){
+  const cont=document.getElementById('rev-aportes'); if(!cont) return;
+  const pend=aportesParaRevisar(), mios=pend.filter(puedoRevisar), otros=pend.filter(a=>mios.indexOf(a)<0);
+  [...REV_SEL_AP].forEach(k=>{ if(!mios.some(a=>a.id===k)) REV_SEL_AP.delete(k); });
+  let h='<div class="rev-bloque"><div class="rev-tit">Aportes al fondo para revisar'+(mios.length?' <span class="tag rojo">'+mios.length+'</span>':'')+'</div>';
+  if(!mios.length) h+='<div class="empty" style="padding:16px;"><strong>No tenés aportes para revisar</strong>Cuando el otro socio cargue o edite un aporte al fondo, aparece acá.</div>';
+  else h+='<div class="btn-row" style="margin:6px 0 10px;"><button class="btn btn-sm" id="revap-todos">Elegir todos</button><button class="btn btn-primary btn-sm" id="revap-ok"'+(REV_SEL_AP.size?'':' disabled')+'>Marcar revisados ('+REV_SEL_AP.size+')</button></div>'
+    +'<div class="table-wrap"><table><thead><tr><th></th><th>Fecha</th><th>Socio</th><th class="money">Pesos</th><th class="money">USD</th><th>Cargó / editó</th><th></th></tr></thead><tbody>'+mios.map(a=>filaAporteRev(a,true)).join('')+'</tbody></table></div>';
+  h+='</div>';
+  if(otros.length) h+='<div class="rev-bloque"><div class="rev-tit">Aportes esperando la revisión del otro socio <span class="tag">'+otros.length+'</span></div>'
+    +'<div class="table-wrap"><table><thead><tr><th>Fecha</th><th>Socio</th><th class="money">Pesos</th><th class="money">USD</th><th>Cargó / editó</th><th></th></tr></thead><tbody>'+otros.map(a=>filaAporteRev(a,false)).join('')+'</tbody></table></div></div>';
+  cont.innerHTML=h;
+  cont.querySelectorAll('[data-revap]').forEach(x=>x.addEventListener('change',()=>{ if(x.checked) REV_SEL_AP.add(x.dataset.revap); else REV_SEL_AP.delete(x.dataset.revap); renderRevisionAportes(); }));
+  const t=document.getElementById('revap-todos'); if(t) t.addEventListener('click',()=>{ mios.forEach(a=>REV_SEL_AP.add(a.id)); renderRevisionAportes(); });
+  const okb=document.getElementById('revap-ok'); if(okb) okb.addEventListener('click',async()=>{ okb.disabled=true;
+    try{ const n=await marcarAportesRevisados([...REV_SEL_AP]); REV_SEL_AP.clear(); renderTodo(); if(n) toast(n+' aporte(s) marcados como revisados'); }catch(e){ toast('No se pudo guardar: '+e.message,true); okb.disabled=false; } });
+  cont.querySelectorAll('[data-revverap]').forEach(b=>b.addEventListener('click',()=>editarAporte(b.dataset.revverap)));
+}
+/* Historial genérico (gasto o aporte) */
+function htmlHistorial(o,campos,quien){
+  const h=Array.isArray(o.historial)?o.historial:[];
+  const otro=r=>r==='Julio'?'José':r==='Jose'?'Julio':'el otro socio';
+  const est=!o.revision?'<span class="tag">Anterior a la revisión</span>':(sinRevisar(o)?'<span class="tag rojo">Sin revisar</span> · lo tiene que revisar '+otro(responsableDe(o)):'<span class="tag verde">Revisado</span> por '+esc(o.revision.por)+' el '+fmtFechaHora(o.revision.el));
+  const nombre=k=>(campos.find(c=>c[0]===k)||[k,k])[1];
+  const val=(k,v)=>k==='marcaton'?(v?'sí':'no'):textoValorRev(k,v);
+  let html='<div class="nc-tit">Revisión e historial</div><p class="panel-sub" style="margin-bottom:8px;">'+est+'</p>';
+  if(!h.length) html+='<p class="panel-sub">Sin historial: se cargó antes de la versión '+quien+'.</p>';
+  else html+='<ul class="rev-hist">'+h.slice().reverse().map(x=>'<li><span>'+fmtFechaHora(x.el)+'</span> <strong>'+esc(x.por)+'</strong> '
+    +(x.accion==='carga'?'lo cargó':x.accion==='revision'?'lo revisó':'lo editó: '+Object.keys(x.cambios||{}).map(k=>esc(nombre(k))+' '+esc(val(k,x.cambios[k][0]))+' → '+esc(val(k,x.cambios[k][1]))).join('; '))+'</li>').join('')+'</ul>';
+  return html;
+}
+function renderHistorialAporte(a){ const box=document.getElementById('a-historial'); if(!box) return;
+  if(!a){ box.innerHTML=''; box.style.display='none'; return; } box.innerHTML=htmlHistorial(a,CAMPOS_REV_APORTE,'8.1'); box.style.display=''; }
 
 /* ---------- PLANTILLAS Y CARGA MASIVA ---------- */
 const COL_PRESU=['Rubro','Macrorubro','Mano de obra USD','Materiales USD','Otros USD','Mes desde (AAAA-MM)','Mes hasta (AAAA-MM)','Avance fisico %','Notas'];
@@ -6228,7 +6290,7 @@ function irA(v,sub){ if(v==='facturas'||v==='rapida'){ sub=sub||(v==='facturas'?
 function renderTodo(){ invalidarAvance(); actualizarProveedores(); renderDashboard(); renderMacro(); renderSocios(); renderMarcaton(); renderTablaGastos(); renderPresupuesto();
   renderProveedoresABM(); renderAvisoLineaBase(); renderDesvioLineaBase(); renderCurva(); renderAnalisis(); renderIVA(); renderProyeccion(); renderAbaucan();
   renderFinanciero(); renderFinSocios(); renderFinMatriz(); renderPapelera(); renderAvisoHonorarios(); renderEstadoTasa(); volcarConfig(); renderEstadoDolar(); renderEstadoIA(); renderEstadoFirebase();
-  renderAvisoRespaldo(); renderPanelRespaldo(); renderComputo(); renderCertificados(); renderCfgCertificados(); avisoCertGasto(); renderPanelPerc(); renderUsuarios(); renderModelo3dCfg(); actualizarContadoresSub(); revisarNumeracion(); revisarUsuariosIniciales(); revisarHistAvance(); renderRevision(); avisosRevision(); }
+  renderAvisoRespaldo(); renderPanelRespaldo(); renderComputo(); renderCertificados(); renderCfgCertificados(); avisoCertGasto(); renderPanelPerc(); renderUsuarios(); renderModelo3dCfg(); actualizarContadoresSub(); revisarNumeracion(); revisarUsuariosIniciales(); revisarHistAvance(); renderRevision(); renderRevisionAportes(); avisosRevision(); }
 
 /* ---------- ARRANQUE ---------- */
 function armarUI(){
