@@ -461,6 +461,15 @@ select.cp-in{padding:4px 2px;}
 .ar-mas{text-align:center;margin-top:12px;}
 .ar-mas span{color:var(--n-500);font-weight:400;}
 #tabla-aportes tfoot td{border-top:2px solid var(--n-200);font-weight:600;padding-top:10px;}
+.rev-bloque{margin-bottom:26px;}
+.rev-tit{font-family:'Montserrat',sans-serif;font-weight:700;font-size:14px;color:var(--n-700);margin-bottom:4px;display:flex;align-items:center;gap:8px;}
+.rev-alerta{border:1px solid var(--n-200);border-radius:10px;padding:10px 12px;margin-top:10px;background:#fff;}
+.rev-alerta-cab{font-size:13px;display:flex;align-items:center;gap:6px;flex-wrap:wrap;}
+.rev-alerta-item{font-size:12.5px;margin-top:6px;display:flex;align-items:center;gap:6px;flex-wrap:wrap;line-height:1.4;}
+.rev-hist{list-style:none;margin:0;padding:0;font-size:12.5px;line-height:1.5;}
+.rev-hist li{padding:4px 0;border-bottom:1px solid var(--n-100,#eee);}
+.rev-hist li span{color:var(--n-500);font-size:11.5px;margin-right:4px;}
+.nav-badge{margin-left:auto;background:#9E2B25;color:#fff;font-size:10.5px;font-weight:700;border-radius:9px;padding:1px 7px;line-height:16px;}
 :focus-visible{outline:2px solid var(--verde);outline-offset:2px;}
 @media (prefers-reduced-motion:reduce){*{transition:none !important;animation:none !important;}}
 </style>
@@ -538,6 +547,7 @@ select.cp-in{padding:4px 2px;}
       <div class="topbar"><div><h1>Tablero de obra</h1><p>Río Colorado · 4 dúplex · 414 m² · Valores en dólares</p></div>
         <div class="btn-row"><button class="btn btn-sm" id="btn-ir-carga">Cargar un gasto</button></div></div>
       <div id="aviso-vacio"></div>
+      <div id="aviso-revision"></div>
       <div id="aviso-honorarios"></div>
       <div class="kpi-grid k5" id="kpi-grid"></div>
       <div class="grid-2-wide">
@@ -848,6 +858,7 @@ select.cp-in{padding:4px 2px;}
             <div class="field col-4"><label for="g-notas">Notas</label><input type="text" id="g-notas" placeholder="Opcional"></div>
           </div>
           <div id="g-nc" style="display:none;"></div>
+          <div id="g-historial" class="nc-box" style="display:none;"></div>
           <div id="g-aviso-cert"></div>
           <div class="btn-row" style="margin-top:20px;">
             <button type="submit" class="btn btn-primary" id="btn-guardar">Guardar gasto</button>
@@ -864,9 +875,14 @@ select.cp-in{padding:4px 2px;}
           <div class="field"><label for="f-desde">Desde</label><input type="date" id="f-desde"></div>
           <div class="field"><label for="f-hasta">Hasta</label><input type="date" id="f-hasta"></div>
           <div class="field"><label for="f-cert">Mano de obra</label><select id="f-cert"><option value="">Todo</option><option value="sincert">Sin certificar</option><option value="cert">De certificados</option></select></div>
+          <div class="field"><label for="f-rev">Revisión</label><select id="f-rev"><option value="">Todo</option><option value="pend">Sin revisar</option><option value="rev">Revisados</option></select></div>
           <button class="btn btn-sm" id="f-limpiar" type="button">Limpiar</button>
         </div>
         <div class="table-wrap" id="tabla-gastos"></div>
+      </div>
+      <div class="panel" id="panel-revision">
+        <div class="panel-head"><div><div class="panel-title">Revisión cruzada</div><p class="panel-sub">Los gastos cuentan desde que se cargan. Cada carga nueva o editada queda sin revisar hasta que la revisa el otro socio.</p></div></div>
+        <div id="rev-cuerpo"></div>
       </div>
     </section>
 
@@ -1216,6 +1232,9 @@ select.cp-in{padding:4px 2px;}
    crédito A/C); la NC se imputa con un tilde a una o más facturas de su letra.
    Socios: Cargar aporte, Aportes realizados (todo, con filtros y "Ver más"),
    Compromisos. Curva de inversión con el avance físico real (eje en %).
+   Versión 8.0 · Revisión cruzada de gastos (Julio ↔ José, sin bloquear): lo
+   cargado o editado queda "sin revisar" hasta que lo revisa el otro; historial
+   de cambios por gasto y alertas automáticas (Gastos → Revisión).
    ========================================================= */
 
 /* =========================================================
@@ -1377,9 +1396,12 @@ const Store = {
   /* Al editar se conservan los campos que el formulario no conoce (número de carga, lote, vínculo a certificado). */
   guardarGasto(g){ if(g.id){ const i=this.gastos.findIndex(x=>x.id===g.id); if(i>=0){ const prev=this.gastos[i];
       CAMPOS_META_GASTO.forEach(k=>{ if(g[k]===undefined&&prev[k]!==undefined) g[k]=prev[k]; });
+      if(prev.cargadoPor) g.cargadoPor=prev.cargadoPor;
+      prepararRevisionGasto(g,prev);
       if(g.nroCarga==null) g.nroCarga=nroCargaPara(g);
       this.gastos[i]=g; this._sync('gastos',g); invalidarAvance(); return g; } }
     if(g.nroCarga==null) g.nroCarga=nroCargaPara(g);
+    prepararRevisionGasto(g,null);
     g.id=this.nuevoId(); this.gastos.push(g); this._sync('gastos',g); invalidarAvance(); return g; },
   borrarGasto(id){ this.gastos=this.gastos.filter(g=>g.id!==id); this._sync('gastos',{id},true); },
   /* Lo borrado se archiva antes de sacarlo: la papelera es solo de consulta,
@@ -2488,6 +2510,7 @@ function limpiarFormGasto(){
   document.getElementById('g-fiscal').value=FISCAL_DISCRIMINADO;
   delete document.getElementById('g-iva').dataset.tocado;
   GASTO_CRITERIO_VIEJO=false; document.getElementById('g-tipocomp').value=codigoComprobante(false,document.getElementById('g-fiscal').value); delete NC_SEL['g-nc'];
+  renderHistorialGasto(null);
   actualizarTipoComprobanteForm();
   actualizarCamposFiscales();
   document.getElementById('form-titulo').textContent='Nuevo gasto'; document.getElementById('btn-guardar').textContent='Guardar gasto';
@@ -2512,6 +2535,7 @@ function editarGasto(id){ const g=Store.gastos.find(x=>x.id===id); if(!g)return;
   document.getElementById('g-iva').dataset.tocado='1';
   document.getElementById('g-perc-iibb').value=absG(g.percIIBB)||''; document.getElementById('g-perc-iva').value=absG(g.percIVA)||'';
   document.getElementById('g-perc-gan').value=absG(g.percGan)||''; document.getElementById('g-otros').value=absG(g.otrosTribARS)||'';
+  renderHistorialGasto(g);
   actualizarTipoComprobanteForm();
   actualizarCamposFiscales();
   document.getElementById('form-titulo').textContent='Editando un gasto'; document.getElementById('btn-guardar').textContent='Guardar cambios';
@@ -2525,6 +2549,7 @@ function filtrarGastos(){
     if(fin&&(g.financia||FONDO)!==fin)return false;
     const fc=(document.getElementById('f-cert')||{}).value; if(fc==='sincert'&&!moSinCertificar(g))return false; if(fc==='cert'&&!g.certificadoId)return false;
     if(d&&g.fecha<d)return false; if(h&&g.fecha>h)return false;
+    const fr=(document.getElementById('f-rev')||{}).value; if(fr==='pend'&&!sinRevisar(g))return false; if(fr==='rev'&&!(g.revision&&g.revision.estado==='revisado'))return false;
     if(q){ const b=[g.proveedor,g.concepto,g.rubro,g.tipo,g.comprobante,g.notas,g.cargadoPor].join(' ').toLowerCase(); if(b.indexOf(q)===-1)return false; }
     return true;
   }).sort((a,b)=>(b.fecha||'').localeCompare(a.fecha||''));
@@ -2592,7 +2617,7 @@ function renderTablaGastos(){
     if(c.gastos.length===1){
       const g=c.gastos[0];
       html+='<tr><td style="font-family:\'Montserrat\',sans-serif;font-weight:700;color:var(--gris);">'+n+'</td>'
-        +'<td>'+fmtFecha(g.fecha)+'</td><td>'+esc(g.rubro)+'</td><td><span class="tag">'+esc(g.tipo||'—')+'</span></td><td>'+esc(g.proveedor)+'</td><td>'+esc(g.concepto)+tagCert(g)+tagNC(g)+'</td>'
+        +'<td>'+fmtFecha(g.fecha)+'</td><td>'+esc(g.rubro)+'</td><td><span class="tag">'+esc(g.tipo||'—')+'</span></td><td>'+esc(g.proveedor)+'</td><td>'+esc(g.concepto)+tagCert(g)+tagNC(g)+tagRevision([g])+'</td>'
         +'<td><span class="tag '+(g.financia&&g.financia!==FONDO?'socio':'')+'">'+esc(g.financia||FONDO)+'</span></td>'
         +'<td class="money">'+(g.montoUSD?fmtUSD(g.montoUSD,2):'—')+'</td>'
         +'<td class="money" style="font-weight:400;">'+(ivaUSDDeGasto(g)?fmtUSD(ivaUSDDeGasto(g),2):'—')+'</td>'
@@ -2602,7 +2627,7 @@ function renderTablaGastos(){
     } else {
       html+='<tr class="carga-head" data-carga="'+esc(c.clave)+'"><td style="font-family:\'Montserrat\',sans-serif;font-weight:700;color:var(--gris);">'+n+'</td>'
         +'<td>'+fmtFecha(c.fecha)+'</td><td colspan="2" style="color:var(--gris);font-size:12px;">'+esc(c.rubros.slice(0,2).join(', '))+(c.rubros.length>2?' +'+(c.rubros.length-2):'')+'</td>'
-        +'<td>'+esc(c.proveedor)+'</td><td>'+esc(c.concepto)+tagCert(c.gastos.find(g=>g.certificadoId))+tagNC(c.gastos.find(esNC)||c.gastos[0])+(c.comprobante?'<div style="font-size:11.5px;color:var(--n-500);">'+esc(c.comprobante)+'</div>':'')+'</td>'
+        +'<td>'+esc(c.proveedor)+'</td><td>'+esc(c.concepto)+tagCert(c.gastos.find(g=>g.certificadoId))+tagNC(c.gastos.find(esNC)||c.gastos[0])+tagRevision(c.gastos)+(c.comprobante?'<div style="font-size:11.5px;color:var(--n-500);">'+esc(c.comprobante)+'</div>':'')+'</td>'
         +'<td><span class="tag '+(c.financia&&c.financia!==FONDO?'socio':'')+'">'+esc(c.financia||FONDO)+'</span></td>'
         +'<td class="money">'+fmtUSD(c.usd,2)+'</td><td class="money" style="font-weight:400;">'+(c.iva?fmtUSD(c.iva,2):'—')+'</td>'
         +'<td>'+tagFiscal(c.fiscal)+'</td>'
@@ -3634,7 +3659,7 @@ function exportarExcel(){
    Todo corre en el navegador: no hay servidor ni costo. */
 const RESPALDO_FORMATO='magna-rio-colorado';
 const RESPALDO_VERSION=2;
-const APP_VERSION='7.9';
+const APP_VERSION='8.0';
 const RESPALDO_CORREO='juliomonti91@gmail.com';   // solo esta cuenta respalda en Drive
 const RESPALDO_CARPETA='RioColorado';
 const RESPALDO_PREFIJO='Rio_Colorado_respaldo_';
@@ -4113,7 +4138,7 @@ const UNIDADES_MEDIDA_BASE=['gl','un','m','m²','m³','kg','mes','día','jornal'
 const ORIGENES_PRECIO=['APU','Contratista','Monto real','Dato propio','Revista','Obra referencia','Reparto','% s/obra','Presupuesto web'];
 const ESTADOS_PAGO=['Pendiente','Comprometido','Pagado'];
 /* Campos que el formulario de gastos no conoce y que nunca se pierden al editar */
-const CAMPOS_META_GASTO=['nroCarga','lote','honorario','origen','certificadoId','certNumero','itemId','cantidad','unidadMedida','tipoPrecio','puARS','certVinculos','ncFacturas','comprobantesAsociados','tipoComprobante','totalComprobanteARS'];
+const CAMPOS_META_GASTO=['nroCarga','lote','honorario','origen','certificadoId','certNumero','itemId','cantidad','unidadMedida','tipoPrecio','puARS','certVinculos','ncFacturas','comprobantesAsociados','tipoComprobante','totalComprobanteARS','revision','historial','editadoPor','alertasOk'];
 
 function unidadesMedida(){ const u=Store.config.unidadesMedida; return Array.isArray(u)&&u.length?u:UNIDADES_MEDIDA_BASE; }
 function cfgAlertaMO(){ const u=Store.config.alertaMOUmbral; return { activa:Store.config.alertaMOActiva!==false, umbral:(u===undefined||u===null||u==='')?15:Math.max(0,Number(u)||0) }; }
@@ -4199,6 +4224,8 @@ function aplicarLocal(ops){
 async function escribirOps(ops){
   if(!ops.length) return;
   ops.forEach(o=>{ if(!o.borrar&&o.datos&&o.col!=='config') o.datos.id=o.id; });
+  ops.forEach(o=>{ if(o.col==='gastos'&&!o.borrar&&o.datos){ const prev=Store.gastos.find(x=>x.id===o.id)||null;
+    if(prev&&prev.cargadoPor) o.datos.cargadoPor=prev.cargadoPor; prepararRevisionGasto(o.datos,prev); } });
   if(MODO_NUBE&&FB&&FB.guardarLote) await FB.guardarLote(ops);
   aplicarLocal(ops);
 }
@@ -5255,7 +5282,7 @@ function avisoConceptoGasto(){
    cálculo ni evento. "fijos" quedan arriba de las pestañas (indicadores).
    Un par [a,b] se muestra lado a lado; {par:[a,b],ancho:true} usa la grilla ancha. */
 const SUBVISTAS={
-  gastos:{ tabs:[ ['factura','Leer factura',['#gx-factura']], ['nuevo','Nuevo gasto',['T:Nuevo gasto']], ['rapida','Carga rápida',['#gx-rapida']], ['lista','Gastos registrados',['T:Gastos registrados']] ] },
+  gastos:{ tabs:[ ['factura','Leer factura',['#gx-factura']], ['nuevo','Nuevo gasto',['T:Nuevo gasto']], ['rapida','Carga rápida',['#gx-rapida']], ['lista','Gastos registrados',['T:Gastos registrados']], ['revision','Revisión',['#panel-revision']] ] },
   computo:{ fijos:['#kpi-computo'], tabs:[ ['items','Ítems',['T:Ítems del cómputo']], ['contraste','Pagado contra avance',['T:Mano de obra pagada contra avance']] ] },
   presupuesto:{ fijos:['#kpi-presupuesto'], tabs:[ ['rubros','Por rubro',['T:Presupuesto por rubro']], ['editar','Agregar o editar',['T:Agregar o editar un rubro']],
     ['lineabase','Línea base',['#aviso-linea-base','#panel-linea-base']] ] },
@@ -5884,6 +5911,176 @@ function historialAvance(p,prev){
   if(h) p.avanceHist=h;
 }
 
+/* ---------- REVISIÓN CRUZADA Y ALERTAS DE GASTOS (v8.0) ----------
+   · Todo gasto cargado o editado desde la 8.0 queda "sin revisar" (revision.estado='pendiente')
+     hasta que lo revisa el otro administrador fijo (Julio ↔ José). No bloquea: el gasto cuenta igual.
+   · Cruzado: no puede revisar quien lo cargó ni quien lo editó por última vez.
+   · Si se edita un gasto revisado (o uno anterior a la 8.0), vuelve a "sin revisar".
+   · Historial por gasto: carga, ediciones (campo: antes → después) y revisión.
+   · Los gastos anteriores a la 8.0 (sin campo revision) no piden revisión ni muestran alertas.
+   · Los honorarios automáticos quedan afuera de la revisión. */
+const CAMPOS_REVISION=[['fecha','Fecha'],['rubro','Rubro'],['tipo','Tipo de costo'],['proveedor','Proveedor'],['concepto','Concepto'],
+  ['montoARS','Monto imputado'],['montoBrutoARS','Total factura'],['totalComprobanteARS','Total comprobante'],['descuentoPct','Descuento en el pago'],
+  ['cotizacion','Dólar'],['ivaARS','IVA'],['percIIBB','Percepción IIBB'],['percIVA','Percepción IVA'],['percGan','Percepción Ganancias'],
+  ['otrosTribARS','Impuestos internos'],['fiscal','Condición fiscal'],['tipoComprobante','Tipo de comprobante'],['comprobante','N° de comprobante'],
+  ['cuitProveedor','CUIT'],['financia','Financiado por'],['unidad','Unidad'],['estado','Estado'],['formaPago','Forma de pago']];
+const CAMPOS_MONEDA_REV=['montoARS','montoBrutoARS','totalComprobanteARS','ivaARS','percIIBB','percIVA','percGan','otrosTribARS'];
+function normRev(v){ if(v===undefined||v===null||v==='') return ''; if(typeof v==='number') return String(Math.round(v*100)/100); const n=Number(v); return (String(v).trim()!==''&&isFinite(n)&&/^-?[\d.]+$/.test(String(v).trim()))?String(Math.round(n*100)/100):String(v).trim(); }
+function quienSoy(){ return (typeof USUARIO!=='undefined'&&USUARIO&&USUARIO.nombre)||'—'; }
+/* Se llama antes de guardar cada gasto (alta o edición), desde Store.guardarGasto y escribirOps */
+function prepararRevisionGasto(g,prev){
+  const por=quienSoy(), el=new Date().toISOString();
+  if(!prev){
+    if(g.honorario||g.revision) return g;
+    g.revision={estado:'pendiente'}; g.historial=[{el,por,accion:'carga'}]; return g;
+  }
+  const cambios={};
+  CAMPOS_REVISION.forEach(([k])=>{ if(normRev(prev[k])!==normRev(g[k])) cambios[k]=[prev[k]===undefined?null:prev[k],g[k]===undefined?null:g[k]]; });
+  if(!Object.keys(cambios).length) return g;
+  g.historial=(Array.isArray(prev.historial)?prev.historial:[]).concat([{el,por,accion:'edicion',cambios}]).slice(-60);
+  g.editadoPor=por;
+  if(!g.honorario) g.revision={estado:'pendiente',reabierto:!!(prev.revision&&prev.revision.estado==='revisado')};
+  return g;
+}
+const sinRevisar=g=>!!(g.revision&&g.revision.estado==='pendiente');
+/* Quién tiene que revisar: el que no cargó ni editó por última vez */
+function responsableDe(g){ return g.editadoPor||g.cargadoPor||'—'; }
+function puedoRevisar(g){
+  if(MODO_PRUEBA||!sinRevisar(g)) return false;
+  if(MODO_NUBE&&!(USUARIO&&esAdminFijo(USUARIO.correo))) return false;
+  return quienSoy()!==responsableDe(g);
+}
+/* Cargas (agrupadas por lote) con sus gastos */
+function cargasDe(gastos){ const m={}; gastos.forEach(g=>{ const k=claveCarga(g); (m[k]=m[k]||{clave:k,gastos:[]}).gastos.push(g); });
+  return Object.values(m).map(c=>{ const g0=c.gastos[0];
+    return Object.assign(c,{ fecha:c.gastos.reduce((f,g)=>g.fecha<f?g.fecha:f,g0.fecha||''), proveedor:g0.proveedor||'', comprobante:g0.comprobante||'',
+      total:c.gastos.reduce((s,g)=>s+(Number(g.montoARS)||0),0), totalUSD:c.gastos.reduce((s,g)=>s+(Number(g.montoUSD)||0),0),
+      nro:g0.nroCarga, rubros:[...new Set(c.gastos.map(g=>g.rubro))], nc:c.gastos.some(esNC), fiscal:g0.fiscal||FISCAL_SIN,
+      cargadoPor:g0.cargadoPor||'—', responsable:responsableDe(c.gastos.find(sinRevisar)||g0) }); })
+    .sort((a,b)=>(b.fecha||'').localeCompare(a.fecha||'')||momentoDeId(b.gastos[0].id)-momentoDeId(a.gastos[0].id));
+}
+function cargasParaRevisar(){ return cargasDe(Store.gastos.filter(sinRevisar)); }
+function cargasQueReviso(){ return cargasParaRevisar().filter(c=>c.gastos.filter(sinRevisar).every(puedoRevisar)); }
+async function marcarRevisadas(claves){
+  const por=quienSoy(), el=new Date().toISOString(), ops=[];
+  cargasParaRevisar().filter(c=>claves.indexOf(c.clave)>=0).forEach(c=>c.gastos.filter(g=>sinRevisar(g)&&puedoRevisar(g)).forEach(g=>{
+    ops.push(opSet('gastos',Object.assign({},g,{ revision:{estado:'revisado',por,el}, historial:(g.historial||[]).concat([{el,por,accion:'revision'}]).slice(-60) }))); }));
+  if(!ops.length){ toast('No hay gastos que puedas revisar en lo elegido',true); return 0; }
+  await escribirOps(ops); return ops.length;
+}
+
+/* ---- Alertas: solo avisan, nunca bloquean ---- */
+const ALERTAS={ dup:'Posible duplicado', sinnum:'Sin número de comprobante', sincuit:'Factura A sin CUIT', iva:'El IVA no cierra',
+  monto:'Monto fuera de lo habitual', dolar:'Dólar distinto al de esa semana', fecha:'Fecha rara', mo:'Mano de obra sin certificado' };
+const diasEntre=(a,b)=>Math.abs((new Date(a)-new Date(b))/86400000);
+const mediana=arr=>{ const s=arr.slice().sort((x,y)=>x-y); const n=s.length; return n?(n%2?s[(n-1)/2]:(s[n/2-1]+s[n/2])/2):0; };
+function alertasDeCarga(c,todas){
+  const out=[], g0=c.gastos[0], ok=g0.alertasOk||{}, fiscalesFact=[FISCAL_DISCRIMINADO,FISCAL_INCLUIDO,FISCAL_C];
+  const pon=(cod,det)=>{ if(!ok[cod]) out.push({cod,titulo:ALERTAS[cod],det}); };
+  const prov=String(c.proveedor||'').trim().toLowerCase();
+  if(!c.nc){
+    const dup=todas.find(o=>o.clave!==c.clave&&!o.nc&&prov&&String(o.proveedor).trim().toLowerCase()===prov&&(
+      (c.comprobante&&o.comprobante&&mismoComprobante(c.comprobante,o.comprobante))||
+      (c.total>0&&Math.abs(o.total-c.total)<=c.total*0.01&&diasEntre(o.fecha,c.fecha)<=7)));
+    if(dup) pon('dup','Parecida a la carga N° '+(dup.nro||'—')+' del '+fmtFecha(dup.fecha)+' ('+esc(dup.proveedor)+', '+fmtARS(dup.total,2)+(dup.comprobante?', comp. '+esc(dup.comprobante):'')+').');
+  }
+  if(fiscalesFact.indexOf(c.fiscal)>=0&&!String(c.comprobante||'').trim()) pon('sinnum','Es una '+(c.nc?'nota de crédito':'factura')+' y no tiene número cargado.');
+  if(c.fiscal===FISCAL_DISCRIMINADO&&!c.gastos.some(g=>String(g.cuitProveedor||'').trim())) pon('sincuit','Sin el CUIT del proveedor, la contadora no puede tomar el crédito fiscal.');
+  if(c.fiscal===FISCAL_DISCRIMINADO){
+    const malo=c.gastos.find(g=>{ const T=Math.abs(totalDocDe(g)), I=Math.abs(Number(g.ivaARS)||0), P=Math.abs(impuestosExtra(g)), ali=Number(g.alicuota)||21;
+      if(T<=0) return false; if(I<=0) return true; const esperado=(T-I-P)*ali/100; return Math.abs(I-esperado)>Math.max(2,I*0.02); });
+    if(malo){ const T=Math.abs(totalDocDe(malo)), I=Math.abs(Number(malo.ivaARS)||0), P=Math.abs(impuestosExtra(malo)), ali=Number(malo.alicuota)||21;
+      pon('iva',I<=0?'Es factura A y no tiene IVA cargado.':'IVA cargado '+fmtARS(I,2)+'; con el neto y '+ali+' % debería ser cerca de '+fmtARS((T-I-P)*ali/100,2)+' ('+esc(malo.rubro)+').'); }
+  }
+  if(!c.nc&&prov){
+    const previas=todas.filter(o=>o.clave!==c.clave&&!o.nc&&String(o.proveedor).trim().toLowerCase()===prov&&o.total>0).map(o=>o.total);
+    if(previas.length>=5){ const med=mediana(previas); if(c.total>med*3) pon('monto',fmtARS(c.total,2)+' es más de 3 veces lo habitual de '+esc(c.proveedor)+' (mediana '+fmtARS(med,2)+').'); }
+  }
+  const cots=Store.gastos.filter(o=>claveCarga(o)!==c.clave&&Number(o.cotizacion)>0&&o.fecha&&diasEntre(o.fecha,c.fecha)<=7).map(o=>Number(o.cotizacion));
+  const cot=Number(g0.cotizacion)||0;
+  if(cot>0&&cots.length>=3){ const med=mediana(cots); if(Math.abs(cot-med)>med*0.08) pon('dolar','Dólar '+fmtNum(Math.round(cot))+' contra '+fmtNum(Math.round(med))+' de los otros gastos de esa semana.'); }
+  const hoy=hoyISO(), carga=((g0.historial||[])[0]||{}).el||hoy;
+  if(c.fecha>hoy) pon('fecha','La fecha ('+fmtFecha(c.fecha)+') es futura.');
+  else if(diasEntre(c.fecha,carga.slice(0,10))>120) pon('fecha','La fecha ('+fmtFecha(c.fecha)+') está a más de 4 meses de cuando se cargó.');
+  if(c.gastos.some(g=>g.tipo==='Mano de obra'&&!g.certificadoId&&!g.honorario)) pon('mo','Mano de obra cargada a mano: lo habitual es que salga de un certificado aprobado.');
+  return out;
+}
+/* Alertas de las cargas hechas o tocadas desde la 8.0 */
+function cargasConAlertas(){
+  const todas=cargasDe(Store.gastos);
+  return todas.filter(c=>c.gastos.some(g=>g.revision)).map(c=>Object.assign({},c,{alertas:alertasDeCarga(c,todas)})).filter(c=>c.alertas.length);
+}
+async function descartarAlerta(clave,cod){
+  const c=cargasDe(Store.gastos).find(x=>x.clave===clave); if(!c) return;
+  const marca={por:quienSoy(),el:new Date().toISOString()};
+  await escribirOps(c.gastos.map(g=>opSet('gastos',Object.assign({},g,{alertasOk:Object.assign({},g.alertasOk||{},{[cod]:marca})}))));
+}
+
+/* ---- Pantalla Gastos → Revisión ---- */
+const REV_SEL=new Set();
+function filaCargaRev(c,conCheck){
+  return '<tr>'+(conCheck?'<td style="width:34px;"><input type="checkbox" data-revsel="'+esc(c.clave)+'"'+(REV_SEL.has(c.clave)?' checked':'')+'></td>':'')
+    +'<td class="mono" style="color:var(--n-500);">'+(c.nro||'—')+'</td><td>'+fmtFecha(c.fecha)+'</td><td>'+esc(c.proveedor||'—')+(c.nc?' <span class="tag rojo">NC</span>':'')
+    +'<div style="font-size:11.5px;color:var(--n-500);">'+esc(c.rubros.slice(0,3).join(', '))+(c.rubros.length>3?' +'+(c.rubros.length-3):'')+(c.comprobante?' · '+esc(c.comprobante):'')+'</div></td>'
+    +'<td class="money">'+fmtARS(c.total,2)+'</td><td>'+esc(c.responsable)+(c.gastos.some(g=>g.revision&&g.revision.reabierto)?' <span class="tag marron" title="Ya estaba revisada y se volvió a editar">editada</span>':'')+'</td>'
+    +'<td style="text-align:right;white-space:nowrap;"><button class="btn btn-ghost btn-sm" data-revver="'+esc(c.gastos[0].id)+'">Ver</button></td></tr>';
+}
+function renderRevision(){
+  const cont=document.getElementById('rev-cuerpo'); if(!cont) return;
+  const pend=cargasParaRevisar(), mias=pend.filter(c=>c.gastos.filter(sinRevisar).every(puedoRevisar)), otras=pend.filter(c=>mias.indexOf(c)<0);
+  [...REV_SEL].forEach(k=>{ if(!mias.some(c=>c.clave===k)) REV_SEL.delete(k); });
+  const alertas=cargasConAlertas();
+  let h='<div class="rev-bloque"><div class="rev-tit">Para revisar'+(mias.length?' <span class="tag rojo">'+mias.length+'</span>':'')+'</div>';
+  if(MODO_PRUEBA) h+='<p class="panel-sub">En modo prueba no se puede revisar.</p>';
+  if(!mias.length) h+='<div class="empty" style="padding:16px;"><strong>No tenés gastos para revisar</strong>Cuando el otro socio cargue o edite un gasto, aparece acá.</div>';
+  else h+='<div class="btn-row" style="margin:6px 0 10px;"><button class="btn btn-sm" id="rev-todas">Elegir todas</button><button class="btn btn-primary btn-sm" id="rev-ok"'+(REV_SEL.size?'':' disabled')+'>Marcar revisadas ('+REV_SEL.size+')</button></div>'
+    +'<div class="table-wrap"><table><thead><tr><th></th><th>N°</th><th>Fecha</th><th>Proveedor</th><th class="money">Monto</th><th>Cargó / editó</th><th></th></tr></thead><tbody>'+mias.map(c=>filaCargaRev(c,true)).join('')+'</tbody></table></div>';
+  h+='</div>';
+  if(otras.length) h+='<div class="rev-bloque"><div class="rev-tit">Esperando la revisión del otro socio <span class="tag">'+otras.length+'</span></div><p class="panel-sub">Las cargaste o editaste vos: las tiene que revisar el otro.</p>'
+    +'<div class="table-wrap"><table><thead><tr><th>N°</th><th>Fecha</th><th>Proveedor</th><th class="money">Monto</th><th>Cargó / editó</th><th></th></tr></thead><tbody>'+otras.map(c=>filaCargaRev(c,false)).join('')+'</tbody></table></div></div>';
+  h+='<div class="rev-bloque"><div class="rev-tit">Alertas'+(alertas.length?' <span class="tag marron">'+alertas.length+'</span>':'')+'</div><p class="panel-sub">Solo avisan: puede estar todo bien. Revisá y, si corresponde, tocá "Está bien".</p>';
+  if(!alertas.length) h+='<div class="empty" style="padding:16px;"><strong>Sin alertas</strong>Las cargas hechas o editadas desde la versión 8.0 no tienen nada raro.</div>';
+  else alertas.forEach(c=>{ h+='<div class="rev-alerta"><div class="rev-alerta-cab"><strong>Carga N° '+(c.nro||'—')+'</strong> · '+fmtFecha(c.fecha)+' · '+esc(c.proveedor||'—')+' · '+fmtARS(c.total,2)
+      +' <button class="btn btn-ghost btn-sm" data-revver="'+esc(c.gastos[0].id)+'">Ver</button></div>'
+      +c.alertas.map(a=>'<div class="rev-alerta-item"><span class="tag marron">'+esc(a.titulo)+'</span> <span>'+a.det+'</span>'+(MODO_PRUEBA?'':' <button class="btn btn-ghost btn-sm" data-revok="'+esc(c.clave)+'" data-revcod="'+a.cod+'">Está bien</button>')+'</div>').join('')+'</div>'; });
+  h+='</div>';
+  cont.innerHTML=h;
+  cont.querySelectorAll('[data-revsel]').forEach(x=>x.addEventListener('change',()=>{ if(x.checked) REV_SEL.add(x.dataset.revsel); else REV_SEL.delete(x.dataset.revsel); renderRevision(); }));
+  const t=document.getElementById('rev-todas'); if(t) t.addEventListener('click',()=>{ mias.forEach(c=>REV_SEL.add(c.clave)); renderRevision(); });
+  const okb=document.getElementById('rev-ok'); if(okb) okb.addEventListener('click',async()=>{ okb.disabled=true;
+    try{ const n=await marcarRevisadas([...REV_SEL]); REV_SEL.clear(); renderTodo(); if(n) toast(n+' gasto(s) marcados como revisados'); }catch(e){ toast('No se pudo guardar: '+e.message,true); okb.disabled=false; } });
+  cont.querySelectorAll('[data-revver]').forEach(b=>b.addEventListener('click',()=>editarGasto(b.dataset.revver)));
+  cont.querySelectorAll('[data-revok]').forEach(b=>b.addEventListener('click',async()=>{ const cl=b.dataset.revok, cod=b.dataset.revcod;
+    try{ await descartarAlerta(cl,cod); renderTodo(); toast('Alerta descartada'); }catch(e){ toast('No se pudo guardar: '+e.message,true); } }));
+}
+/* Contadores: pestaña Revisión, botón Gastos del menú y aviso en el tablero */
+function avisosRevision(){
+  const n=cargasQueReviso().length, a=cargasConAlertas().length;
+  const sn=document.querySelector('[data-subn="gastos:revision"]'); if(sn) sn.textContent=(n+a)?String(n+a):'';
+  const nb=document.querySelector('.nav-btn[data-view="gastos"]');
+  if(nb){ let b=nb.querySelector('.nav-badge'); if(!b){ b=document.createElement('span'); b.className='nav-badge'; nb.appendChild(b); } b.textContent=n?String(n):''; b.style.display=n?'':'none'; b.title=n?n+' carga(s) para revisar':''; }
+  const av=document.getElementById('aviso-revision');
+  if(av) av.innerHTML=n?'<div class="aviso marron"><div><strong>Tenés '+n+' carga(s) de gastos para revisar.</strong> Las cargó o editó el otro socio. <button class="btn btn-sm" id="btn-ir-revision" style="margin-left:8px;">Ir a revisar</button></div></div>':'';
+  const bi=document.getElementById('btn-ir-revision'); if(bi) bi.addEventListener('click',()=>irA('gastos','revision'));
+}
+/* Historial en el formulario al editar */
+function textoValorRev(k,v){ if(v===null||v===undefined||v==='') return '—'; if(CAMPOS_MONEDA_REV.indexOf(k)>=0) return fmtARS(Number(v)||0,2); if(k==='fecha') return fmtFecha(v); if(k==='descuentoPct') return v+' %'; if(k==='cotizacion') return fmtNum(Math.round(Number(v)||0)); return String(v); }
+function renderHistorialGasto(g){
+  const box=document.getElementById('g-historial'); if(!box) return;
+  if(!g){ box.innerHTML=''; box.style.display='none'; return; }
+  const h=Array.isArray(g.historial)?g.historial:[];
+  const est=!g.revision?'<span class="tag">Anterior a la revisión</span>':(sinRevisar(g)?'<span class="tag rojo">Sin revisar</span> · la tiene que revisar '+(responsableDe(g)==='Julio'?'José':responsableDe(g)==='Jose'?'Julio':'el otro socio'):'<span class="tag verde">Revisado</span> por '+esc(g.revision.por)+' el '+fmtFechaHora(g.revision.el));
+  const nombre=k=>(CAMPOS_REVISION.find(c=>c[0]===k)||[k,k])[1];
+  let html='<div class="nc-tit">Revisión e historial</div><p class="panel-sub" style="margin-bottom:8px;">'+est+'</p>';
+  if(!h.length) html+='<p class="panel-sub">Sin historial: se cargó antes de la versión 8.0.</p>';
+  else html+='<ul class="rev-hist">'+h.slice().reverse().map(x=>'<li><span>'+fmtFechaHora(x.el)+'</span> <strong>'+esc(x.por)+'</strong> '
+    +(x.accion==='carga'?'lo cargó':x.accion==='revision'?'lo revisó':'lo editó: '+Object.keys(x.cambios||{}).map(k=>esc(nombre(k))+' '+esc(textoValorRev(k,x.cambios[k][0]))+' → '+esc(textoValorRev(k,x.cambios[k][1]))).join('; '))+'</li>').join('')+'</ul>';
+  box.innerHTML=html; box.style.display='';
+}
+function fmtFechaHora(iso){ if(!iso) return '—'; const d=new Date(iso); if(isNaN(d)) return String(iso);
+  return d.toLocaleDateString('es-AR',{day:'2-digit',month:'2-digit',year:'2-digit'})+' '+d.toLocaleTimeString('es-AR',{hour:'2-digit',minute:'2-digit'}); }
+function tagRevision(gs){ return gs.some(sinRevisar)?' <span class="tag rojo" title="La tiene que revisar el otro socio">Sin revisar</span>':''; }
+
 /* ---------- PLANTILLAS Y CARGA MASIVA ---------- */
 const COL_PRESU=['Rubro','Macrorubro','Mano de obra USD','Materiales USD','Otros USD','Mes desde (AAAA-MM)','Mes hasta (AAAA-MM)','Avance fisico %','Notas'];
 const COL_ABAUCAN=['Rubro','Materiales USD','Mano de obra USD','Generales USD','Notas'];
@@ -6031,7 +6228,7 @@ function irA(v,sub){ if(v==='facturas'||v==='rapida'){ sub=sub||(v==='facturas'?
 function renderTodo(){ invalidarAvance(); actualizarProveedores(); renderDashboard(); renderMacro(); renderSocios(); renderMarcaton(); renderTablaGastos(); renderPresupuesto();
   renderProveedoresABM(); renderAvisoLineaBase(); renderDesvioLineaBase(); renderCurva(); renderAnalisis(); renderIVA(); renderProyeccion(); renderAbaucan();
   renderFinanciero(); renderFinSocios(); renderFinMatriz(); renderPapelera(); renderAvisoHonorarios(); renderEstadoTasa(); volcarConfig(); renderEstadoDolar(); renderEstadoIA(); renderEstadoFirebase();
-  renderAvisoRespaldo(); renderPanelRespaldo(); renderComputo(); renderCertificados(); renderCfgCertificados(); avisoCertGasto(); renderPanelPerc(); renderUsuarios(); renderModelo3dCfg(); actualizarContadoresSub(); revisarNumeracion(); revisarUsuariosIniciales(); revisarHistAvance(); }
+  renderAvisoRespaldo(); renderPanelRespaldo(); renderComputo(); renderCertificados(); renderCfgCertificados(); avisoCertGasto(); renderPanelPerc(); renderUsuarios(); renderModelo3dCfg(); actualizarContadoresSub(); revisarNumeracion(); revisarUsuariosIniciales(); revisarHistAvance(); renderRevision(); avisosRevision(); }
 
 /* ---------- ARRANQUE ---------- */
 function armarUI(){
@@ -6144,8 +6341,8 @@ function armarUI(){
     if(esNC(g)){ ['montoARS','montoBrutoARS','totalComprobanteARS','montoUSD','ivaARS','ivaUSD','percIIBB','percIVA','percGan','otrosTribARS'].forEach(k=>{ if(Number(g[k])) g[k]=-Math.abs(Number(g[k])); }); g.descuentoPct=0; }
     const ed=!!g.id; Store.guardarGasto(g); limpiarFormGasto(); renderTodo(); toast(ed?'Cambios guardados':'Gasto guardado'); if(ed) mostrarSub('gastos','lista');
   });
-  ['f-buscar','f-macro','f-financia','f-desde','f-hasta','f-cert'].forEach(id=>document.getElementById(id).addEventListener('input',renderTablaGastos));
-  document.getElementById('f-limpiar').addEventListener('click',()=>{ ['f-buscar','f-macro','f-financia','f-desde','f-hasta','f-cert'].forEach(id=>document.getElementById(id).value=''); renderTablaGastos(); });
+  ['f-buscar','f-macro','f-financia','f-desde','f-hasta','f-cert','f-rev'].forEach(id=>document.getElementById(id).addEventListener('input',renderTablaGastos));
+  document.getElementById('f-limpiar').addEventListener('click',()=>{ ['f-buscar','f-macro','f-financia','f-desde','f-hasta','f-cert','f-rev'].forEach(id=>document.getElementById(id).value=''); renderTablaGastos(); });
 
   // presupuesto
   document.getElementById('p-cancelar').addEventListener('click',()=>{ limpiarFormPresu(); mostrarSub('presupuesto','rubros'); });
