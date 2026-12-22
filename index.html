@@ -453,6 +453,14 @@ select.cp-in{padding:4px 2px;}
 .m3d-chk input{margin-top:2px;accent-color:var(--verde);}
 .m3d-chk span{color:var(--n-500);font-size:11.5px;}
 .app-version{margin:10px 0 0;font-size:10.5px;color:var(--n-500);letter-spacing:.02em;}
+.nc-imputar{display:flex;gap:9px;align-items:flex-start;font-size:13.5px;cursor:pointer;}
+.nc-imputar input{width:17px;height:17px;margin-top:1px;accent-color:var(--verde);}
+.ar-filtros{display:grid;grid-template-columns:repeat(auto-fill,minmax(150px,1fr));gap:10px 12px;align-items:end;margin-bottom:14px;}
+.ar-filtros .field{margin:0;}
+.ar-filtros .btn{height:38px;}
+.ar-mas{text-align:center;margin-top:12px;}
+.ar-mas span{color:var(--n-500);font-weight:400;}
+#tabla-aportes tfoot td{border-top:2px solid var(--n-200);font-weight:600;padding-top:10px;}
 :focus-visible{outline:2px solid var(--verde);outline-offset:2px;}
 @media (prefers-reduced-motion:reduce){*{transition:none !important;animation:none !important;}}
 </style>
@@ -491,9 +499,7 @@ select.cp-in{padding:4px 2px;}
     </div>
     <nav class="nav" id="nav">
       <div class="nav-group">Carga de datos</div>
-      <button class="nav-btn" data-view="rapida"><svg class="nav-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><path d="m13 2-9 12h7l-2 8 9-12h-7z"/></svg>Carga rápida<span class="chip-ia">IA</span></button>
-      <button class="nav-btn" data-view="facturas"><svg class="nav-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M6 2h9l5 5v15H6z"/><path d="M14 2v6h6"/><path d="M9 13h6M9 17h4"/></svg>Leer factura<span class="chip-ia">IA</span></button>
-      <button class="nav-btn" data-view="gastos"><svg class="nav-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M12 5v14M5 12h14"/></svg>Cargar gastos</button>
+      <button class="nav-btn" data-view="gastos"><svg class="nav-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M12 5v14M5 12h14"/></svg>Gastos</button>
       <button class="nav-btn" data-view="computo"><svg class="nav-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M4 4h16v16H4z"/><path d="M4 9h16M4 14h16M9 4v16"/></svg>Cómputo</button>
       <button class="nav-btn" data-view="certificados"><svg class="nav-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M6 2h12v20l-3-2-3 2-3-2-3 2z"/><path d="M9 7h6M9 11h6M9 15h3"/></svg>Certificados</button>
       <button class="nav-btn" data-view="presupuesto"><svg class="nav-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M4 4h16v16H4z"/><path d="M4 9h16M9 9v11"/></svg>Presupuesto</button>
@@ -550,17 +556,18 @@ select.cp-in{padding:4px 2px;}
       <div class="topbar"><div><h1>Curva de inversión</h1><p>Acumulado planificado contra acumulado real, en dólares</p></div></div>
       <div class="curva-wrap">
         <div class="curva-head">
-          <div><h2>Curva S — Río Colorado</h2><p>La línea llena es lo que ya se gastó, al dólar del día de cada pago. La punteada es lo que el presupuesto preveía.</p></div>
+          <div><h2>Curva S — Río Colorado</h2><p>La línea llena es lo que ya se gastó, al dólar del día de cada pago. La punteada es lo que el presupuesto preveía. La azul es el avance físico real, en el eje de la derecha: 100 % equivale al presupuesto total, así la punteada se lee también como el avance programado.</p></div>
           <div class="curva-legend">
             <div class="leg"><span class="swatch" style="background:var(--verde);"></span>Real acumulado</div>
             <div class="leg"><span class="swatch dash"></span>Plan acumulado</div>
             <div class="leg"><span class="swatch" style="background:var(--marron);"></span>Desvío</div>
+            <div class="leg" id="leg-fis"><span class="swatch" style="background:#2E6DA4;"></span>Avance físico real (eje %)</div>
           </div>
         </div>
         <div id="chart-curva"></div>
       </div>
       <div class="grid-2">
-        <div class="panel"><div class="panel-head"><div><div class="panel-title">Detalle mes a mes</div><p class="panel-sub">Plan, real y desvío acumulado en dólares</p></div></div><div class="table-wrap" id="tabla-curva"></div></div>
+        <div class="panel"><div class="panel-head"><div><div class="panel-title">Detalle mes a mes</div><p class="panel-sub">Plan, real y desvío acumulado en dólares; avance programado y físico en %</p></div></div><div class="table-wrap" id="tabla-curva"></div></div>
         <div class="panel"><div class="panel-head"><div><div class="panel-title">Previsión de gasto</div><p class="panel-sub">Lo que queda por ejecutar según el presupuesto</p></div></div><div id="chart-prevision"></div></div>
       </div>
     </section>
@@ -623,7 +630,21 @@ select.cp-in{padding:4px 2px;}
             </div>
             <div class="btn-row" style="margin-top:18px;"><button type="submit" class="btn btn-primary">Guardar compromiso</button></div>
           </form>
-          <div class="table-wrap" id="tabla-aportes" style="margin-top:22px;"></div>
+        </div>
+        <div class="panel">
+          <div class="panel-head"><div><div class="panel-title">Aportes realizados</div><p class="panel-sub">Todos los aportes al fondo y los gastos que pagó cada socio, del último cargado al primero</p></div></div>
+          <div class="ar-filtros" id="ar-filtros">
+            <div class="field"><label for="ar-socio">Socio</label><select id="ar-socio"><option value="">Todos</option></select></div>
+            <div class="field"><label for="ar-origen">Origen</label><select id="ar-origen"><option value="">Todos</option><option value="fondo">Aporte al fondo</option><option value="marcaton">Solo MARCATON</option><option value="gasto">Gasto pagado por el socio</option></select></div>
+            <div class="field"><label for="ar-desde">Desde</label><input type="date" id="ar-desde"></div>
+            <div class="field"><label for="ar-hasta">Hasta</label><input type="date" id="ar-hasta"></div>
+            <div class="field"><label for="ar-usdmin">USD desde</label><input type="number" id="ar-usdmin" step="1" min="0" placeholder="0"></div>
+            <div class="field"><label for="ar-usdmax">USD hasta</label><input type="number" id="ar-usdmax" step="1" min="0" placeholder="Sin tope"></div>
+            <div class="field"><label for="ar-arsmin">Pesos desde</label><input type="number" id="ar-arsmin" step="1" min="0" placeholder="0"></div>
+            <div class="field"><label for="ar-arsmax">Pesos hasta</label><input type="number" id="ar-arsmax" step="1" min="0" placeholder="Sin tope"></div>
+            <button type="button" class="btn btn-ghost btn-sm" id="ar-limpiar">Limpiar filtros</button>
+          </div>
+          <div class="table-wrap" id="tabla-aportes"></div>
         </div>
       </div>
     </section>
@@ -727,29 +748,12 @@ select.cp-in{padding:4px 2px;}
         <div id="abaucan-out"><div class="empty"><strong>Sin comparar todavía</strong>Cargá algunos rubros de Abaucán y tocá "Comparar con IA".</div></div></div>
     </section>
 
-    <!-- ===== CARGA RÁPIDA ===== -->
-    <section id="view-rapida" class="view">
-      <div class="topbar"><div><h1>Carga rápida por texto</h1><p>Escribí el gasto como lo dirías y la IA arma el registro</p></div></div>
-      <div class="grid-2">
-        <div class="panel">
-          <div class="panel-head"><div><div class="panel-title">Contame el gasto</div><p class="panel-sub">Podés cargar varios de una, uno por renglón.</p></div></div>
-          <div class="field"><textarea id="rapida-texto" placeholder="Ej: pagué 800 mil a Prevedello por hierro del 8&#10;le di 1.200.000 a Raúl por el certificado de albañilería de la quincena"></textarea></div>
-          <div class="btn-row" style="margin-top:14px;">
-            <button class="btn btn-primary" id="btn-rapida">Interpretar</button>
-            <button class="btn" id="btn-rapida-limpiar">Limpiar</button>
-          </div>
-          <p class="panel-sub" style="margin-top:14px;">Si no aclarás la fecha, se toma la de hoy. Siempre revisás antes de guardar.</p>
-        </div>
-        <div class="panel">
-          <div class="panel-head"><div><div class="panel-title">Revisá antes de guardar</div><p class="panel-sub">Corregí lo que haga falta en la grilla</p></div></div>
-          <div id="rapida-out"><div class="empty"><strong>Sin nada interpretado</strong>Escribí a la izquierda y tocá "Interpretar".</div></div>
-        </div>
-      </div>
-    </section>
 
-    <!-- ===== LEER FACTURA ===== -->
-    <section id="view-facturas" class="view">
-      <div class="topbar"><div><h1>Leer factura con IA</h1><p>Separa los ítems por rubro y detecta duplicados</p></div></div>
+
+    <!-- ===== CARGAR GASTOS ===== -->
+    <section id="view-gastos" class="view">
+      <div class="topbar"><div><h1>Gastos</h1><p>Leé facturas, cargá gastos y revisá lo registrado. Se congelan al dólar MEP del día</p></div></div>
+      <div id="gx-factura">
       <div id="factura-aviso"></div>
       <div class="grid-2">
         <div class="panel">
@@ -764,7 +768,7 @@ select.cp-in{padding:4px 2px;}
         <div class="panel">
           <div class="panel-head"><div><div class="panel-title">2 · Cabecera de la factura</div><p class="panel-sub">Datos generales del comprobante</p></div></div>
           <div class="form-grid c2">
-            <div class="field"><label for="fa-tipocomp">Comprobante</label><select id="fa-tipocomp"><option>Factura</option><option>Nota de crédito</option></select></div>
+            <div class="field"><label for="fa-tipocomp">Comprobante</label><select id="fa-tipocomp"></select></div>
             <div class="field" id="campo-fa-nc-total" style="display:none;"><label for="fa-nc-total">Total de la nota de crédito $</label><input type="number" id="fa-nc-total" step="0.01" min="0" placeholder="0,00"><span class="hint">Tal como figura. Se guarda en negativo.</span></div>
             <div class="field"><label for="fa-fecha">Fecha</label><input type="date" id="fa-fecha"></div>
             <div class="field"><label for="fa-proveedor">Proveedor</label><input type="text" id="fa-proveedor" list="lista-proveedores"></div>
@@ -772,7 +776,7 @@ select.cp-in{padding:4px 2px;}
             <div class="field"><label for="fa-comprobante">Comprobante</label><input type="text" id="fa-comprobante"></div>
             <div class="field"><label for="fa-financia">Financiado por</label><select id="fa-financia"></select></div>
             <div class="field"><label for="fa-unidad">Unidad / destino</label><select id="fa-unidad"></select></div>
-            <div class="field"><label for="fa-fiscal">Condición fiscal</label><select id="fa-fiscal"></select></div>
+            <div class="field" id="campo-fa-fiscal" style="display:none;"><label for="fa-fiscal">Condición fiscal</label><select id="fa-fiscal"></select></div>
             <div class="field"><label for="fa-iva">IVA de la factura $</label><input type="number" id="fa-iva" step="0.01" min="0" placeholder="0,00"><span class="hint">Se reparte entre los renglones.</span></div>
             <div class="field"><label for="fa-perc-iibb">Percepción IIBB $</label><input type="number" id="fa-perc-iibb" step="0.01" min="0" placeholder="0"></div>
             <div class="field"><label for="fa-perc-iva">Percepción IVA $</label><input type="number" id="fa-perc-iva" step="0.01" min="0" placeholder="0"></div>
@@ -792,17 +796,30 @@ select.cp-in{padding:4px 2px;}
           <button class="btn" id="fa-limpiar">Descartar</button>
         </div>
       </div>
-    </section>
-
-    <!-- ===== CARGAR GASTOS ===== -->
-    <section id="view-gastos" class="view">
-      <div class="topbar"><div><h1>Cargar gastos</h1><p>Se ingresa en pesos y se congela al dólar MEP del día</p></div></div>
+      </div>
+      <div id="gx-rapida">
+      <div class="grid-2">
+        <div class="panel">
+          <div class="panel-head"><div><div class="panel-title">Contame el gasto</div><p class="panel-sub">Podés cargar varios de una, uno por renglón.</p></div></div>
+          <div class="field"><textarea id="rapida-texto" placeholder="Ej: pagué 800 mil a Prevedello por hierro del 8&#10;le di 1.200.000 a Raúl por el certificado de albañilería de la quincena"></textarea></div>
+          <div class="btn-row" style="margin-top:14px;">
+            <button class="btn btn-primary" id="btn-rapida">Interpretar</button>
+            <button class="btn" id="btn-rapida-limpiar">Limpiar</button>
+          </div>
+          <p class="panel-sub" style="margin-top:14px;">Si no aclarás la fecha, se toma la de hoy. Siempre revisás antes de guardar.</p>
+        </div>
+        <div class="panel">
+          <div class="panel-head"><div><div class="panel-title">Revisá antes de guardar</div><p class="panel-sub">Corregí lo que haga falta en la grilla</p></div></div>
+          <div id="rapida-out"><div class="empty"><strong>Sin nada interpretado</strong>Escribí a la izquierda y tocá "Interpretar".</div></div>
+        </div>
+      </div>
+      </div>
       <div class="panel">
         <div class="panel-head"><div><div class="panel-title" id="form-titulo">Nuevo gasto</div><p class="panel-sub">Los campos con asterisco son obligatorios. La cotización se busca sola.</p></div></div>
         <form id="form-gasto" autocomplete="off">
           <input type="hidden" id="g-id">
           <div class="form-grid">
-            <div class="field"><label for="g-tipocomp">Comprobante *</label><select id="g-tipocomp"><option>Factura</option><option>Nota de crédito</option></select></div>
+            <div class="field"><label for="g-tipocomp">Comprobante *</label><select id="g-tipocomp"></select></div>
             <div class="field"><label for="g-fecha">Fecha *</label><input type="date" id="g-fecha" required></div>
             <div class="field col-2" id="campo-rubro"><label for="g-rubro">Rubro *</label><select id="g-rubro" required></select></div>
             <div class="field" id="campo-tipo"><label for="g-tipo">Tipo de costo *</label><select id="g-tipo" required></select></div>
@@ -816,7 +833,7 @@ select.cp-in{padding:4px 2px;}
             <div class="field"><label for="g-usd">Queda registrado en</label><input type="text" id="g-usd" readonly value="—"></div>
             <div class="field"><label for="g-unidad">Unidad / destino</label><select id="g-unidad"></select></div>
 
-            <div class="field"><label for="g-fiscal">Condición fiscal *</label><select id="g-fiscal"></select></div>
+            <div class="field" id="campo-g-fiscal" style="display:none;"><label for="g-fiscal">Condición fiscal *</label><select id="g-fiscal"></select></div>
             <div class="field" id="campo-alicuota"><label for="g-alicuota">Alícuota IVA</label><select id="g-alicuota"></select></div>
             <div class="field" id="campo-iva"><label for="g-iva">IVA en pesos</label><input type="number" id="g-iva" step="0.01" min="0" placeholder="0,00"><span class="hint" id="g-iva-hint">Se calcula sola. Corregila si la factura dice otra cosa.</span></div>
             <div class="field" id="campo-neto"><label for="g-neto">Neto gravado</label><input type="text" id="g-neto" readonly value="—"></div>
@@ -1194,6 +1211,11 @@ select.cp-in{padding:4px 2px;}
    el cursor y tiene límites, para no meterse dentro del modelo ni perderlo de vista.
    Versión 7.8.2 · Visor 3D: la rueda del mouse acerca/aleja ~6 % por clic, también con
    el zoom de Chrome por debajo de 100 % (antes cada giro saltaba al límite).
+   Versión 7.9 · Gastos agrupa Leer factura, Nuevo gasto, Carga rápida y Gastos
+   registrados. Un solo campo "Comprobante" (Factura A/B/C, no fiscal, Nota de
+   crédito A/C); la NC se imputa con un tilde a una o más facturas de su letra.
+   Socios: Cargar aporte, Aportes realizados (todo, con filtros y "Ver más"),
+   Compromisos. Curva de inversión con el avance físico real (eje en %).
    ========================================================= */
 
 /* =========================================================
@@ -1368,6 +1390,7 @@ const Store = {
     this.papelera.push(r); this._sync('papelera',r); return r;
   },
   guardarPresu(p){ const i=this.presupuesto.findIndex(x=>x.rubro===p.rubro);
+    historialAvance(p,i>=0?this.presupuesto[i]:null);
     if(i>=0){ p.id=this.presupuesto[i].id; this.presupuesto[i]=p; } else { p.id=this.nuevoId(); this.presupuesto.push(p); }
     this._sync('presupuesto',p); return p; },
   borrarPresu(id){ this.presupuesto=this.presupuesto.filter(p=>p.id!==id); this._sync('presupuesto',{id},true); },
@@ -1517,11 +1540,14 @@ function svgBarrasComparadas(filas){
   return '<svg viewBox="0 0 '+W+' '+(H+6)+'" style="width:100%;height:auto;display:block;" role="img">'+out+'</svg>';
 }
 
-function svgCurvaS(labels,plan,real){
+function svgCurvaS(labels,plan,real,fis,total){
   if(!labels.length) return svgVacio('Cargá el presupuesto y algún gasto para ver la curva.');
-  const W=860,H=360,izq=70,der=24,arr=20,aba=labels.length>12?44:36,pw=W-izq-der,ph=H-arr-aba;
+  /* fis: avance físico real en % por mes (null en meses futuros). Eje derecho en %: 100 % = presupuesto total (total). */
+  const conFis=!!(fis&&total>0);
+  const fisUSD=conFis?fis.map(v=>v==null?null:v/100*total):[];
+  const W=860,H=360,izq=70,der=conFis?52:24,arr=20,aba=labels.length>12?44:36,pw=W-izq-der,ph=H-arr-aba;
   const n=labels.length,paso=n>1?pw/(n-1):0;
-  const max=techoLindo(Math.max(Math.max.apply(null,plan.concat([1])),Math.max.apply(null,real.concat([1]))));
+  const max=techoLindo(Math.max(Math.max.apply(null,plan.concat([1])),Math.max.apply(null,real.concat([1])),conFis?total:0));
   const X=i=>izq+i*paso,Y=v=>arr+ph-(v/max*ph);
   let grid='',ticks='';
   [0,.25,.5,.75,1].forEach(f=>{ const y=arr+ph-f*ph;
@@ -1540,10 +1566,18 @@ function svgCurvaS(labels,plan,real){
   let desvio='';
   if(ultimoReal>=0){ const yR=Y(real[ultimoReal]),yP=Y(plan[ultimoReal]); if(Math.abs(yR-yP)>3){ const x=X(ultimoReal);
     desvio='<line x1="'+x.toFixed(1)+'" y1="'+yR.toFixed(1)+'" x2="'+x.toFixed(1)+'" y2="'+yP.toFixed(1)+'" stroke="#8B6F60" stroke-width="2" stroke-linecap="round"/><circle cx="'+x.toFixed(1)+'" cy="'+yP.toFixed(1)+'" r="2.6" fill="#8B6F60"/>'; } }
-  return '<svg viewBox="0 0 '+W+' '+H+'" style="width:100%;height:auto;display:block;" role="img">'+grid+ticks+area
+  let ejeDer='',lineaFis='',marcasFis='';
+  if(conFis){ const xe=izq+pw;
+    ejeDer='<line x1="'+xe.toFixed(1)+'" y1="'+arr+'" x2="'+xe.toFixed(1)+'" y2="'+(arr+ph)+'" stroke="#E4E4E2" stroke-width="1"/>';
+    [0,25,50,75,100].forEach(pc=>{ const y=Y(pc/100*total); ejeDer+='<line x1="'+xe.toFixed(1)+'" y1="'+y.toFixed(1)+'" x2="'+(xe+4).toFixed(1)+'" y2="'+y.toFixed(1)+'" stroke="#2E6DA4" stroke-width="1"/>'
+      +'<text x="'+(xe+8).toFixed(1)+'" y="'+(y+3.5).toFixed(1)+'" font-size="9" fill="#2E6DA4">'+pc+' %</text>'; });
+    const pts=[]; fisUSD.forEach((v,i)=>{ if(v!=null){ pts.push(X(i).toFixed(1)+','+Y(v).toFixed(1));
+      marcasFis+='<circle cx="'+X(i).toFixed(1)+'" cy="'+Y(v).toFixed(1)+'" r="3" fill="#2E6DA4" stroke="#fff" stroke-width="1.2"><title>'+esc(labels[i])+'\nAvance físico '+esc(fmtPct(fis[i]))+'\nProgramado '+esc(fmtPct(plan[i]/total*100))+'</title></circle>'; } });
+    if(pts.length>1) lineaFis='<polyline points="'+pts.join(' ')+'" fill="none" stroke="#2E6DA4" stroke-width="2.4" stroke-linejoin="round" stroke-linecap="round"/>'; }
+  return '<svg viewBox="0 0 '+W+' '+H+'" style="width:100%;height:auto;display:block;" role="img">'+grid+ticks+ejeDer+area
     +'<polyline points="'+ptsPlan+'" fill="none" stroke="#7B7B79" stroke-width="2" stroke-dasharray="6 5" stroke-linejoin="round"/>'
     +(ptsReal?'<polyline points="'+ptsReal+'" fill="none" stroke="#0C6F46" stroke-width="2.8" stroke-linejoin="round" stroke-linecap="round"/>':'')
-    +desvio+marcas+xl+'</svg>';
+    +lineaFis+desvio+marcas+marcasFis+xl+'</svg>';
 }
 
 /* ---------- CÁLCULOS (todo en USD) ---------- */
@@ -1887,7 +1921,6 @@ async function leerFactura(file){
     if(esNCLeida){ ['total','neto','iva','otros_tributos'].forEach(k=>{ if(d[k]!=null&&d[k]!=='') d[k]=Math.abs(Number(d[k])||0); });
       if(d.percepciones) Object.keys(d.percepciones).forEach(k=>{ d.percepciones[k]=Math.abs(Number(d.percepciones[k])||0); });
       (d.renglones||[]).forEach(r=>{ r.monto=Math.abs(Number(r.monto)||0); }); }
-    document.getElementById('fa-tipocomp').value=esNCLeida?TC_NC:TC_FACTURA;
     FA_ASOCIADOS=Array.isArray(d.comprobantes_asociados)?d.comprobantes_asociados.map(String).filter(x=>x.trim()):[]; delete NC_SEL['fa-nc'];
 
     document.getElementById('fa-fecha').value=d.fecha||hoyISO();
@@ -1901,6 +1934,7 @@ async function leerFactura(file){
     facturaIVA = facturaFiscal===FISCAL_DISCRIMINADO ? ivaLeido : 0;
     facturaAlicuota = Number(d.alicuota)||21;
     const selF=document.getElementById('fa-fiscal'); if(selF) selF.value=facturaFiscal;
+    document.getElementById('fa-tipocomp').value=codigoComprobante(esNCLeida,facturaFiscal);
     const inpI=document.getElementById('fa-iva'); if(inpI) inpI.value=facturaIVA||'';
     const pr=d.percepciones||{};
     document.getElementById('fa-perc-iibb').value=Number(pr.iibb)||'';
@@ -2013,7 +2047,7 @@ function limpiarFactura(){
   ['fa-fecha','fa-proveedor','fa-cuit','fa-comprobante','fa-perc-iibb','fa-perc-iva','fa-perc-gan','fa-otros'].forEach(id=>{ const e=document.getElementById(id); if(e)e.value=''; });
   document.getElementById('fa-fecha').value=hoyISO();
   document.getElementById('factura-preview').innerHTML='';
-  const stc=document.getElementById('fa-tipocomp'); if(stc) stc.value=TC_FACTURA;
+  const stc=document.getElementById('fa-tipocomp'); if(stc) stc.value=codigoComprobante(false,FISCAL_DISCRIMINADO);
   const snt=document.getElementById('fa-nc-total'); if(snt) snt.value='';
   FA_ASOCIADOS=[]; delete NC_SEL['fa-nc'];
   actualizarTipoComprobanteFactura();
@@ -2412,23 +2446,7 @@ function renderSocios(){
   const items=SOCIOS.map(s=>({label:s,value:integradoPorSocio(s),color:SERIE_SOCIO[s]})).filter(x=>x.value>0);
   document.getElementById('chart-socios').innerHTML=items.length?svgDonut(items,'Integrado')+leyenda(items):svgVacio('Registrá aportes o gastos pagados por un socio.');
 
-  const det=document.getElementById('tabla-aportes');
-  const ap=Store.aportes.slice().sort((a,b)=>(b.fecha||'').localeCompare(a.fecha||''));
-  const pagos=Store.gastos.filter(g=>g.financia&&g.financia!==FONDO).sort((a,b)=>(b.fecha||'').localeCompare(a.fecha||''));
-  if(!ap.length&&!pagos.length){ det.innerHTML='<div class="empty"><strong>Sin movimientos de socios</strong>Registrá un aporte al fondo, o cargá un gasto indicando qué socio lo pagó.</div>'; return; }
-  let h='<table><thead><tr><th>Fecha</th><th>Socio</th><th>Origen</th><th class="money">Pesos</th><th class="money">USD</th><th></th></tr></thead><tbody>';
-  ap.slice(0,10).forEach(a=>{ h+='<tr><td>'+fmtFecha(a.fecha)+'</td><td><span class="tag socio">'+esc(a.socio)+'</span></td><td><span class="tag verde">Aporte al fondo</span>'+(a.marcaton?' <span class="tag marron">MARCATON</span>':'')+'</td>'
-    +'<td class="money" style="font-weight:400;">'+fmtARS(a.montoARS||0,2)+(a.marcaton&&a.montoBrutoARS?'<div style="font-size:11px;color:var(--n-500);">pagado '+fmtARS(a.montoBrutoARS,2)+'</div>':'')+'</td>'
-    +'<td class="money">'+fmtUSD(a.montoUSD||0)+'</td>'
-    +'<td style="text-align:right;white-space:nowrap;"><button class="btn btn-ghost btn-sm" data-aedit="'+esc(a.id)+'">Editar</button><button class="btn btn-ghost btn-sm" data-adel="'+esc(a.id)+'" style="color:#9E2B25;">Borrar</button></td></tr>'; });
-  pagos.slice(0,10).forEach(g=>{ h+='<tr><td>'+fmtFecha(g.fecha)+'</td><td><span class="tag socio">'+esc(g.financia)+'</span></td><td><span class="tag marron">Pagó '+esc(g.rubro)+'</span></td><td class="money" style="font-weight:400;">'+fmtARS(g.montoARS||0,2)+'</td><td class="money">'+fmtUSD(g.montoUSD||0)+'</td>'
-    +'<td style="text-align:right;"><button class="btn btn-ghost btn-sm" data-gedit="'+esc(g.id)+'">Ver gasto</button></td></tr>'; });
-  det.innerHTML=h+'</tbody></table>';
-  det.querySelectorAll('[data-aedit]').forEach(b=>b.addEventListener('click',()=>editarAporte(b.dataset.aedit)));
-  det.querySelectorAll('[data-gedit]').forEach(b=>b.addEventListener('click',()=>editarGasto(b.dataset.gedit)));
-  det.querySelectorAll('[data-adel]').forEach(b=>b.addEventListener('click',()=>confirmarBorrado(b,()=>{
-    const a=Store.aportes.find(x=>x.id===b.dataset.adel); if(!a) return;
-    Store.mandarAPapelera('aporte',a); Store.borrarAporte(b.dataset.adel); toast('Aporte borrado'); renderTodo(); })));
+  renderTablaAportesRealizados();
 }
 function editarAporte(id){ const a=Store.aportes.find(x=>x.id===id); if(!a)return;
   document.getElementById('a-id').value=a.id; document.getElementById('a-fecha').value=a.fecha; document.getElementById('a-socio').value=a.socio;
@@ -2469,7 +2487,7 @@ function limpiarFormGasto(){
   document.getElementById('g-financia').value=FONDO; document.getElementById('g-unidad').value=UNIDADES[0];
   document.getElementById('g-fiscal').value=FISCAL_DISCRIMINADO;
   delete document.getElementById('g-iva').dataset.tocado;
-  GASTO_CRITERIO_VIEJO=false; document.getElementById('g-tipocomp').value=TC_FACTURA; delete NC_SEL['g-nc'];
+  GASTO_CRITERIO_VIEJO=false; document.getElementById('g-tipocomp').value=codigoComprobante(false,document.getElementById('g-fiscal').value); delete NC_SEL['g-nc'];
   actualizarTipoComprobanteForm();
   actualizarCamposFiscales();
   document.getElementById('form-titulo').textContent='Nuevo gasto'; document.getElementById('btn-guardar').textContent='Guardar gasto';
@@ -2482,13 +2500,13 @@ function editarGasto(id){ const g=Store.gastos.find(x=>x.id===id); if(!g)return;
   document.getElementById('g-tipo').value=g.tipo; document.getElementById('g-proveedor').value=g.proveedor; document.getElementById('g-concepto').value=g.concepto;
   const absG=v=>Math.abs(Number(v)||0);
   GASTO_CRITERIO_VIEJO=!esNC(g)&&(Number(g.descuentoPct)||0)>0&&g.totalComprobanteARS==null;
-  document.getElementById('g-tipocomp').value=esNC(g)?TC_NC:TC_FACTURA;
   document.getElementById('g-bruto').value=absG(g.montoBrutoARS!=null?g.montoBrutoARS:g.montoARS);
   document.getElementById('g-desc').value=(g.descuentoPct||'');
   document.getElementById('g-monto').value=absG(g.montoARS); document.getElementById('g-cot').value=g.cotizacion||''; document.getElementById('g-unidad').value=g.unidad||UNIDADES[0];
   document.getElementById('g-financia').value=g.financia||FONDO; document.getElementById('g-pago').value=g.formaPago||''; document.getElementById('g-estado').value=g.estado||'Pagado';
   document.getElementById('g-comprobante').value=g.comprobante||''; document.getElementById('g-notas').value=g.notas||'';
   document.getElementById('g-fiscal').value=CONDICIONES_FISCALES.indexOf(g.fiscal)>=0?g.fiscal:FISCAL_SIN;
+  document.getElementById('g-tipocomp').value=codigoComprobante(esNC(g),document.getElementById('g-fiscal').value);
   if(g.alicuota) document.getElementById('g-alicuota').value=g.alicuota;
   document.getElementById('g-iva').value=absG(g.ivaARS)||'';
   document.getElementById('g-iva').dataset.tocado='1';
@@ -2770,12 +2788,18 @@ function renderCurva(){
     document.getElementById('chart-prevision').innerHTML=svgVacio('Cargá el presupuesto para ver la previsión.'); return; }
   let ap=0,ar=0; const planAc=[],realAc=[],planMes=[],realMes=[];
   t.meses.forEach(m=>{ const p=t.plan[m]||0,r=t.real[m]||0; planMes.push(p); realMes.push(r); ap+=p; ar+=r; planAc.push(ap); realAc.push(ar); });
-  cont.innerHTML=svgCurvaS(t.meses.map(mesLabel),planAc,realAc);
   const hoyMes=hoyISO().slice(0,7);
-  let html='<table><thead><tr><th>Mes</th><th class="money">Plan</th><th class="money">Real</th><th class="money">Plan acum.</th><th class="money">Real acum.</th><th class="money">Desvío</th></tr></thead><tbody>';
+  /* avance físico real a fin de cada mes (hasta hoy) y su escala: 100 % = presupuesto total */
+  const totalPres=Store.presupuesto.reduce((s,p)=>s+(objetivoRubro(p)||0),0);
+  const fisPct=t.meses.map(m=>m>hoyMes?null:avanceFisicoHasta(m===hoyMes?hoyISO():finDeMes(m)));
+  const hayFis=totalPres>0&&fisPct.some(v=>v>0);
+  cont.innerHTML=svgCurvaS(t.meses.map(mesLabel),planAc,realAc,hayFis?fisPct:null,totalPres);
+  const lf=document.getElementById('leg-fis'); if(lf) lf.style.display=hayFis?'':'none';
+  let html='<table><thead><tr><th>Mes</th><th class="money">Plan</th><th class="money">Real</th><th class="money">Plan acum.</th><th class="money">Real acum.</th><th class="money">Desvío</th>'+(totalPres>0?'<th class="money">Programado</th><th class="money">Avance físico</th>':'')+'</tr></thead><tbody>';
   t.meses.forEach((m,i)=>{ const fut=m>hoyMes&&realMes[i]===0; const d=fut?null:realAc[i]-planAc[i];
     html+='<tr class="fila-mes" data-mes="'+m+'" title="Ver el detalle de este mes"'+(fut?' style="color:var(--n-500);"':'')+'><td>'+mesLabel(m)+(fut?' <span class="tag">previsto</span>':'')+'</td><td class="money">'+fmtUSD(planMes[i])+'</td><td class="money">'+(fut?'—':fmtUSD(realMes[i]))+'</td><td class="money">'+fmtUSD(planAc[i])+'</td><td class="money">'+(fut?'—':fmtUSD(realAc[i]))+'</td>'
-      +'<td class="money" style="color:'+(d===null?'inherit':(d>0?'#B3541E':'#0C6F46'))+'">'+(d===null?'—':(d>0?'+':'')+fmtUSD(d))+'</td></tr>'; });
+      +'<td class="money" style="color:'+(d===null?'inherit':(d>0?'#B3541E':'#0C6F46'))+'">'+(d===null?'—':(d>0?'+':'')+fmtUSD(d))+'</td>'
+      +(totalPres>0?'<td class="money">'+fmtPct(planAc[i]/totalPres*100)+'</td><td class="money" style="color:#2E6DA4;">'+(fisPct[i]==null?'—':fmtPct(fisPct[i]))+'</td>':'')+'</tr>'; });
   const tc=document.getElementById('tabla-curva');
   tc.innerHTML=html+'</tbody></table>';
   tc.querySelectorAll('[data-mes]').forEach(tr=>tr.addEventListener('click',()=>abrirDetalleMes(tr.dataset.mes)));
@@ -3610,7 +3634,7 @@ function exportarExcel(){
    Todo corre en el navegador: no hay servidor ni costo. */
 const RESPALDO_FORMATO='magna-rio-colorado';
 const RESPALDO_VERSION=2;
-const APP_VERSION='7.8.2';
+const APP_VERSION='7.9';
 const RESPALDO_CORREO='juliomonti91@gmail.com';   // solo esta cuenta respalda en Drive
 const RESPALDO_CARPETA='RioColorado';
 const RESPALDO_PREFIJO='Rio_Colorado_respaldo_';
@@ -5231,13 +5255,13 @@ function avisoConceptoGasto(){
    cálculo ni evento. "fijos" quedan arriba de las pestañas (indicadores).
    Un par [a,b] se muestra lado a lado; {par:[a,b],ancho:true} usa la grilla ancha. */
 const SUBVISTAS={
-  gastos:{ tabs:[ ['nuevo','Nuevo gasto',['T:Nuevo gasto']], ['lista','Gastos registrados',['T:Gastos registrados']] ] },
+  gastos:{ tabs:[ ['factura','Leer factura',['#gx-factura']], ['nuevo','Nuevo gasto',['T:Nuevo gasto']], ['rapida','Carga rápida',['#gx-rapida']], ['lista','Gastos registrados',['T:Gastos registrados']] ] },
   computo:{ fijos:['#kpi-computo'], tabs:[ ['items','Ítems',['T:Ítems del cómputo']], ['contraste','Pagado contra avance',['T:Mano de obra pagada contra avance']] ] },
   presupuesto:{ fijos:['#kpi-presupuesto'], tabs:[ ['rubros','Por rubro',['T:Presupuesto por rubro']], ['editar','Agregar o editar',['T:Agregar o editar un rubro']],
     ['lineabase','Línea base',['#aviso-linea-base','#panel-linea-base']] ] },
   macro:{ tabs:[ ['resumen','Resumen',['#chart-macro-barras','T:Objetivo y ejecución por macrorubro']], ['mo','Mano de obra',['T:Mano de obra por macrorubro']], ['mat','Materiales',['T:Materiales por macrorubro']] ] },
   socios:{ fijos:['#kpi-socios'], tabs:[ ['resumen','Resumen',[{par:['T:Aportado contra comprometido','T:Participación en aportes'],ancho:true}]],
-    ['aportes','Aportes',['T:Registrar un aporte']], ['compromisos','Compromisos',['T:Compromiso de cada socio']], ['marcaton','MARCATON',['#panel-marcaton']] ] },
+    ['aportes','Cargar aporte',['T:Registrar un aporte']], ['realizados','Aportes realizados',['T:Aportes realizados']], ['compromisos','Compromisos',['T:Compromiso de cada socio']], ['marcaton','MARCATON',['#panel-marcaton']] ] },
   analisis:{ tabs:[ ['rubro','Por rubro',['T:Gasto por rubro']], ['proveedor','Por proveedor',[{par:['T:Proveedores principales','T:Detalle por proveedor'],ancho:false}]] ] },
   finiva:{ tabs:[ ['intereses','Intereses',['#bloque-financiero',{par:['T:Costo por socio','T:Peso de cada socio']},'T:Interés devengado mes a mes por socio']],
     ['iva','IVA',['#kpi-iva',{par:['T:IVA por rubro','T:Formalización del gasto']},'T:IVA por proveedor']],
@@ -5425,10 +5449,11 @@ function esNC(g){ return !!g&&g.tipoComprobante===TC_NC; }
 function totalDocDe(g){ return g.totalComprobanteARS!=null?Number(g.totalComprobanteARS)||0:brutoARSDe(g); }
 const r2nc=v=>Math.round((Number(v)||0)*100)/100;
 /* Facturas de un proveedor agrupadas por comprobante (o por carga si no tienen número) */
-function facturasDeProveedor(prov){
+function facturasDeProveedor(prov,fiscal){
   const p=String(prov||'').trim().toLowerCase(); if(!p) return [];
   const mapa={};
   Store.gastos.forEach(g=>{ if(esNC(g)||g.certificadoId||String(g.proveedor||'').trim().toLowerCase()!==p) return;
+    if(fiscal&&(g.fiscal||FISCAL_SIN)!==fiscal) return;
     const k=g.comprobante&&String(g.comprobante).trim()?('C:'+String(g.comprobante).trim().toLowerCase()):claveCarga(g);
     const f=mapa[k]||(mapa[k]={clave:k,comprobante:String(g.comprobante||'').trim(),fecha:g.fecha,gastos:[],total:0,nuevo:true});
     f.gastos.push(g); f.total+=totalDocDe(g); if(g.totalComprobanteARS==null) f.nuevo=false; if((g.fecha||'')<(f.fecha||'')) f.fecha=g.fecha; });
@@ -5445,42 +5470,59 @@ function mismoComprobante(a,b){
 }
 /* Estado del selector de facturas de cada pantalla (form de gasto y Leer factura) */
 const NC_SEL={};
+const NC_PASO=10;
+/* fiscal de la pantalla: la NC se imputa solo a facturas de su misma letra */
+function fiscalNC(id){ const s=document.getElementById(id==='fa-nc'?'fa-fiscal':'g-fiscal'); return s?s.value:''; }
 function estadoSelNC(id,prov,preferidos){
-  const p=String(prov||'').trim().toLowerCase(); let e=NC_SEL[id];
-  if(!e||e.prov!==p){ const lista=facturasDeProveedor(prov); const pref=(preferidos||[]).filter(Boolean);
-    let sel=lista.filter(f=>pref.some(x=>mismoComprobante(f.comprobante,x)));
-    if(!sel.length) sel=lista.filter(f=>f.nuevo&&!f.conNC);
-    e=NC_SEL[id]={prov:p,sel:new Set(sel.map(f=>f.clave))}; }
+  const p=String(prov||'').trim().toLowerCase(), fis=fiscalNC(id); let e=NC_SEL[id];
+  if(!e||e.prov!==p||e.fiscal!==fis){ const lista=facturasDeProveedor(prov,fis); const pref=(preferidos||[]).filter(Boolean);
+    const sel=lista.filter(f=>pref.some(x=>mismoComprobante(f.comprobante,x)));
+    e=NC_SEL[id]={prov:p,fiscal:fis,imputar:sel.length>0,limite:NC_PASO,sel:new Set(sel.map(f=>f.clave))}; }
   return e;
 }
-function facturasElegidasNC(id,prov){ const e=estadoSelNC(id,prov); return facturasDeProveedor(prov).filter(f=>e.sel.has(f.clave)); }
+function facturasElegidasNC(id,prov){ const e=estadoSelNC(id,prov); return e.imputar?facturasDeProveedor(prov,e.fiscal).filter(f=>e.sel.has(f.clave)):[]; }
+function imputaNC(id,prov){ return estadoSelNC(id,prov).imputar; }
 /* Dibuja la lista de facturas del proveedor con casillas. totalNC() da el total de la NC para el resumen. */
 function renderSelectorNC(id,prov,totalNC,alCambiar){
   const cont=document.getElementById(id); if(!cont) return;
   const nom=String(prov||'').trim();
-  if(!nom){ cont.innerHTML='<div class="nc-box"><div class="nc-tit">Facturas a las que se aplica</div><p class="panel-sub">Elegí el proveedor para ver sus facturas.</p></div>'; if(alCambiar) alCambiar(); return; }
-  const lista=facturasDeProveedor(nom), e=estadoSelNC(id,nom);
-  let h='<div class="nc-box"><div class="nc-tit">Facturas de '+esc(nom)+' a las que se aplica</div>'
-    +'<p class="panel-sub">La nota de crédito se reparte entre los rubros de las facturas elegidas, en proporción a su importe.</p>';
-  if(!lista.length) h+='<p class="panel-sub" style="margin-top:8px;"><strong>No hay facturas cargadas de este proveedor.</strong> La nota de crédito se imputa al rubro que elijas arriba.</p>';
+  if(!nom){ cont.innerHTML='<div class="nc-box"><div class="nc-tit">Facturas a las que se imputa</div><p class="panel-sub">Elegí el proveedor para ver sus facturas.</p>'+(id==='fa-nc'?rubroNCFacturaHTML():'')+'</div>'; if(alCambiar) alCambiar(); return; }
+  const e=estadoSelNC(id,nom), lista=facturasDeProveedor(nom,e.fiscal), letra=(COMPROBANTES.find(c=>!c[2]&&c[3]===e.fiscal)||['','facturas'])[1].replace(/^Factura /,'Facturas ').replace('Comprobante no fiscal','comprobantes no fiscales');
+  let h='<div class="nc-box"><label class="nc-imputar"><input type="checkbox" data-ncimp="1"'+(e.imputar?' checked':'')+'> <span><strong>Se imputa a una o más facturas</strong> de '+esc(nom)+'</span></label>';
+  if(!e.imputar) h+='<p class="panel-sub" style="margin-top:6px;">Sin imputar: la nota de crédito va al rubro que elijas'+(id==='fa-nc'?' acá abajo.':' arriba.')+'</p>'+(id==='fa-nc'?rubroNCFacturaHTML():'');
   else {
-    h+='<div class="btn-row" style="margin:8px 0;"><button type="button" class="btn btn-sm" data-ncall="1">Elegir todas</button><button type="button" class="btn btn-sm" data-ncall="0">Ninguna</button></div>'
-      +'<div class="table-wrap"><table class="nc-tabla"><thead><tr><th style="width:34px;"></th><th>Fecha</th><th>Comprobante</th><th>Rubros</th><th class="money">Total factura</th><th></th></tr></thead><tbody>';
-    lista.forEach(f=>{ h+='<tr><td><input type="checkbox" data-ncf="'+esc(f.clave)+'"'+(e.sel.has(f.clave)?' checked':'')+'></td><td>'+fmtFecha(f.fecha)+'</td><td>'+esc(f.comprobante||'(sin número)')+'</td>'
-      +'<td style="font-size:12px;color:var(--gris);">'+esc(f.rubros.slice(0,3).join(', '))+(f.rubros.length>3?' +'+(f.rubros.length-3):'')+'</td><td class="money">'+fmtARS(f.total,2)+'</td>'
-      +'<td>'+(f.conNC?'<span class="tag rojo">Ya tiene NC</span>':'')+(!f.nuevo?' <span class="tag" title="Cargada antes de la versión 7.7: el descuento ya le achicó el importe">Criterio anterior</span>':'')+'</td></tr>'; });
-    h+='</tbody></table></div>';
+    h+='<p class="panel-sub" style="margin-top:6px;">Elegí a qué factura o facturas se aplica (se muestran las '+esc(letra)+', de la última cargada a la primera). Se reparte entre sus rubros, en proporción a su importe.</p>';
+    if(!lista.length) h+='<p class="panel-sub" style="margin-top:8px;"><strong>No hay '+esc(letra)+' cargadas de este proveedor.</strong> Destildá la opción para imputarla a un rubro.</p>';
+    else {
+      const vis=lista.slice(0,e.limite);
+      h+='<div class="btn-row" style="margin:8px 0;"><button type="button" class="btn btn-sm" data-ncall="1">Elegir las que se ven</button><button type="button" class="btn btn-sm" data-ncall="0">Ninguna</button></div>'
+        +'<div class="table-wrap"><table class="nc-tabla"><thead><tr><th style="width:34px;"></th><th>Fecha</th><th>Comprobante</th><th>Rubros</th><th class="money">Total factura</th><th></th></tr></thead><tbody>';
+      vis.forEach(f=>{ h+='<tr><td><input type="checkbox" data-ncf="'+esc(f.clave)+'"'+(e.sel.has(f.clave)?' checked':'')+'></td><td>'+fmtFecha(f.fecha)+'</td><td>'+esc(f.comprobante||'(sin número)')+'</td>'
+        +'<td style="font-size:12px;color:var(--gris);">'+esc(f.rubros.slice(0,3).join(', '))+(f.rubros.length>3?' +'+(f.rubros.length-3):'')+'</td><td class="money">'+fmtARS(f.total,2)+'</td>'
+        +'<td>'+(f.conNC?'<span class="tag rojo">Ya tiene NC</span>':'')+(!f.nuevo?' <span class="tag" title="Cargada antes de la versión 7.7: el descuento ya le achicó el importe">Criterio anterior</span>':'')+'</td></tr>'; });
+      h+='</tbody></table></div>';
+      if(lista.length>vis.length) h+='<div class="ar-mas"><button type="button" class="btn btn-sm" data-ncmas="1">Ver más ▾ <span>(quedan '+(lista.length-vis.length)+')</span></button></div>';
+    }
   }
   h+='<div class="nc-resumen" data-ncres="1"></div></div>';
   cont.innerHTML=h;
+  const rerender=()=>renderSelectorNC(id,nom,totalNC,alCambiar);
+  cont.querySelector('[data-ncimp]').addEventListener('change',ev=>{ e.imputar=ev.target.checked; if(!e.imputar) e.sel=new Set(); rerender(); });
   cont.querySelectorAll('[data-ncf]').forEach(c=>c.addEventListener('change',()=>{ if(c.checked) e.sel.add(c.dataset.ncf); else e.sel.delete(c.dataset.ncf); resumenSelectorNC(id,nom,totalNC); if(alCambiar) alCambiar(); }));
-  cont.querySelectorAll('[data-ncall]').forEach(b=>b.addEventListener('click',()=>{ e.sel=new Set(b.dataset.ncall==='1'?lista.map(f=>f.clave):[]); renderSelectorNC(id,nom,totalNC,alCambiar); }));
+  cont.querySelectorAll('[data-ncall]').forEach(b=>b.addEventListener('click',()=>{ e.sel=new Set(b.dataset.ncall==='1'?lista.slice(0,e.limite).map(f=>f.clave):[]); rerender(); }));
+  const mas=cont.querySelector('[data-ncmas]'); if(mas) mas.addEventListener('click',()=>{ e.limite+=NC_PASO; rerender(); });
   resumenSelectorNC(id,nom,totalNC); if(alCambiar) alCambiar();
+}
+/* Leer factura: rubro de una NC que no se imputa a facturas */
+function rubroNCFacturaHTML(){
+  const prev=(document.getElementById('fa-nc-rubro')||{}).value||'';
+  let o='<option value="">Elegí el rubro…</option>'; MACRORUBROS.forEach(m=>{ o+='<optgroup label="'+esc(m.nombre)+'">'+m.rubros.map(r=>'<option'+(r===prev?' selected':'')+'>'+esc(r)+'</option>').join('')+'</optgroup>'; });
+  return '<div class="field" style="margin-top:10px;max-width:420px;"><label for="fa-nc-rubro">Rubro de la nota de crédito</label><select id="fa-nc-rubro">'+o+'</select></div>';
 }
 function resumenSelectorNC(id,prov,totalNC){
   const cont=document.getElementById(id); const r=cont&&cont.querySelector('[data-ncres]'); if(!r) return;
   const elegidas=facturasElegidasNC(id,prov), base=elegidas.reduce((s,f)=>s+f.total,0), nc=Number(totalNC&&totalNC())||0;
-  if(!elegidas.length){ r.innerHTML=facturasDeProveedor(prov).length?'<div class="aviso marron" style="margin:8px 0 0;"><div>No elegiste ninguna factura: la nota de crédito se imputa al rubro que elijas arriba.</div></div>':''; return; }
+  if(!elegidas.length){ r.innerHTML=imputaNC(id,prov)?'<div class="aviso marron" style="margin:8px 0 0;"><div>Todavía no elegiste ninguna factura.</div></div>':''; return; }
   const pct=base>0&&nc>0?nc/base*100:0;
   r.innerHTML='<div class="aviso'+(pct>100?' rojo':'')+'" style="margin:8px 0 0;"><div>'+elegidas.length+' factura(s) por '+fmtARS(base,2)+'.'
     +(nc>0?' La nota de crédito de '+fmtARS(nc,2)+' equivale al <strong>'+pct.toLocaleString('es-AR',{maximumFractionDigits:1})+' %</strong>.':'')
@@ -5510,9 +5552,9 @@ function armarLineasNC(d){
 }
 function guardarLineasNC(lineas){ lineas.forEach(g=>Store.guardarGasto(g)); }
 
-/* ---- Formulario "Cargar gastos" ---- */
+/* ---- Formulario "Nuevo gasto" ---- */
 let GASTO_CRITERIO_VIEJO=false;   // editando un gasto con descuento cargado antes de la 7.7
-function formEsNC(){ const s=document.getElementById('g-tipocomp'); return !!s&&s.value===TC_NC; }
+function formEsNC(){ const s=document.getElementById('g-tipocomp'); return !!s&&esCodigoNC(s.value); }
 function totalNCForm(){ return parseFloat(document.getElementById('g-bruto').value)||0; }
 function actualizarTipoComprobanteForm(){
   const nc=formEsNC(), editando=!!document.getElementById('g-id').value;
@@ -5530,7 +5572,7 @@ function actualizarTipoComprobanteForm(){
 /* En una NC nueva con facturas elegidas, el rubro y el tipo salen de esas facturas */
 function visibilidadRubroForm(){
   const editando=!!document.getElementById('g-id').value;
-  const ocultar=formEsNC()&&!editando&&facturasElegidasNC('g-nc',document.getElementById('g-proveedor').value).length>0;
+  const ocultar=formEsNC()&&!editando&&imputaNC('g-nc',document.getElementById('g-proveedor').value);
   ['campo-rubro','campo-tipo'].forEach(id=>{ const e=document.getElementById(id); if(e) e.style.display=ocultar?'none':''; });
   const r=document.getElementById('g-rubro'); if(ocultar) r.removeAttribute('required'); else r.setAttribute('required','');
 }
@@ -5541,9 +5583,10 @@ function guardarNCForm(){
   if(!(total>0)){ toast('El total de la nota de crédito tiene que ser mayor a cero',true); return false; }
   if(!prov){ toast('Elegí el proveedor de la nota de crédito',true); return false; }
   if(!(cot>0)){ toast('Falta la cotización del dólar para congelar el valor',true); return false; }
-  const facturas=facturasElegidasNC('g-nc',prov);
+  const facturas=facturasElegidasNC('g-nc',prov), imputa=imputaNC('g-nc',prov);
   const rubro=document.getElementById('g-rubro').value;
-  if(!facturas.length&&!rubro){ toast('Elegí las facturas a las que se aplica o un rubro',true); return false; }
+  if(imputa&&!facturas.length){ toast('Elegí al menos una factura, o destildá "Se imputa a una o más facturas"',true); return false; }
+  if(!imputa&&!rubro){ toast('Elegí el rubro de la nota de crédito',true); return false; }
   const fiscal=document.getElementById('g-fiscal').value, ex=leerExtraForm();
   const iva=fiscal===FISCAL_DISCRIMINADO?(parseFloat(document.getElementById('g-iva').value)||0):0;
   if(iva+ex.percIIBB+ex.percIVA+ex.percGan+ex.otrosTribARS>=total){ toast('El IVA, las percepciones y los impuestos internos tienen que sumar menos que el total',true); return false; }
@@ -5562,7 +5605,7 @@ function guardarNCForm(){
 
 /* ---- Pantalla "Leer factura" ---- */
 let FA_ASOCIADOS=[];   // facturas que menciona la NC leída por la IA
-function facturaEsNC(){ const s=document.getElementById('fa-tipocomp'); return !!s&&s.value===TC_NC; }
+function facturaEsNC(){ const s=document.getElementById('fa-tipocomp'); return !!s&&esCodigoNC(s.value); }
 function totalNCFactura(){ return parseFloat((document.getElementById('fa-nc-total')||{}).value)||0; }
 function actualizarTipoComprobanteFactura(){
   const nc=facturaEsNC();
@@ -5585,8 +5628,10 @@ async function guardarNCDesdeFactura(){
   const total=totalNCFactura();
   if(!prov){ toast('Falta el proveedor de la nota de crédito',true); return; }
   if(!(total>0)){ toast('Falta el total de la nota de crédito',true); return; }
-  const facturas=facturasElegidasNC('fa-nc',prov);
-  if(!facturas.length){ toast('Elegí al menos una factura a la que se aplica. Si no está cargada, cargá la nota de crédito desde Cargar gastos.',true); return; }
+  const facturas=facturasElegidasNC('fa-nc',prov), imputa=imputaNC('fa-nc',prov);
+  const rubroNC=(document.getElementById('fa-nc-rubro')||{}).value||'';
+  if(imputa&&!facturas.length){ toast('Elegí al menos una factura, o destildá "Se imputa a una o más facturas"',true); return; }
+  if(!imputa&&!rubroNC){ toast('Elegí el rubro de la nota de crédito',true); return; }
   const fiscal=(document.getElementById('fa-fiscal')||{}).value||facturaFiscal;
   const num=id=>Math.max(0,parseFloat((document.getElementById(id)||{}).value)||0);
   const sinFac=fiscal===FISCAL_SIN;
@@ -5594,20 +5639,20 @@ async function guardarNCDesdeFactura(){
   const ex={ percIIBB:sinFac?0:num('fa-perc-iibb'), percIVA:fiscal===FISCAL_DISCRIMINADO?num('fa-perc-iva'):0, percGan:sinFac?0:num('fa-perc-gan'), otrosTribARS:sinFac?0:num('fa-otros') };
   if(iva+ex.percIIBB+ex.percIVA+ex.percGan+ex.otrosTribARS>=total){ toast('El IVA, las percepciones y los impuestos internos tienen que sumar menos que el total',true); return; }
   const c=await cotizacionMEP(fecha);
-  if(!c){ toast('No se pudo obtener la cotización. Cargala desde Cargar gastos.',true); return; }
+  if(!c){ toast('No se pudo obtener la cotización. Cargala desde Gastos → Nuevo gasto.',true); return; }
   const cuit=document.getElementById('fa-cuit').value.trim(), comp=document.getElementById('fa-comprobante').value.trim();
   asegurarProveedor(prov,cuit);
   const lineas=armarLineasNC(Object.assign({ facturas, total, iva, fecha, proveedor:prov, concepto:'Nota de crédito'+(comp?' '+comp:''),
-    rubro:'Gastos generales de obra', tipo:'Materiales', unidad:document.getElementById('fa-unidad').value, fiscal, alicuota:facturaAlicuota,
+    rubro:rubroNC||'Gastos generales de obra', tipo:'Materiales', unidad:document.getElementById('fa-unidad').value, fiscal, alicuota:facturaAlicuota,
     cotizacion:c.valor, financia:document.getElementById('fa-financia').value, comprobante:comp, cuit, notas:cuit?('CUIT '+cuit):'' },ex));
   guardarLineasNC(lineas);
   limpiarFactura(); renderTodo(); toast('Nota de crédito guardada: se repartió en '+lineas.length+' rubro(s)'); irA('gastos','lista');
 }
 function iniciarNC(){
-  document.getElementById('g-tipocomp').addEventListener('change',actualizarTipoComprobanteForm);
+  document.getElementById('g-tipocomp').addEventListener('change',alCambiarComprobanteForm);
   document.getElementById('g-proveedor').addEventListener('change',()=>{ if(formEsNC()&&!document.getElementById('g-id').value) renderSelectorNC('g-nc',document.getElementById('g-proveedor').value,totalNCForm,visibilidadRubroForm); });
   document.getElementById('g-bruto').addEventListener('input',()=>{ if(formEsNC()) resumenSelectorNC('g-nc',document.getElementById('g-proveedor').value,totalNCForm); });
-  document.getElementById('fa-tipocomp').addEventListener('change',actualizarTipoComprobanteFactura);
+  document.getElementById('fa-tipocomp').addEventListener('change',alCambiarComprobanteFactura);
   document.getElementById('fa-proveedor').addEventListener('input',()=>{ if(facturaEsNC()) renderSelectorNCFactura(); });
   document.getElementById('fa-nc-total').addEventListener('input',()=>{ if(facturaEsNC()) resumenSelectorNC('fa-nc',document.getElementById('fa-proveedor').value.trim(),totalNCFactura); });
 }
@@ -5694,6 +5739,149 @@ function abrirModelo3dItem(k){
     +'<div class="m3d-grupo">'+(propios.length?'Otros ítems del modelo':'Ítems del modelo')+'</div><div class="m3d-lista">'+lista(otros)+'</div>',
     'Aplicar',()=>{ const v=[...document.querySelectorAll('#cp-m-cuerpo .m3d-chk input:checked')].map(x=>x.value);
       if(JSON.stringify(v)!==JSON.stringify(f.modelo3d||[])){ f.modelo3d=v; marcarSucio(); renderComputo(); toast('Tocá "Guardar cómputo" para que quede guardado'); } });
+}
+
+/* ---------- v7.9: COMPROBANTE ÚNICO, APORTES REALIZADOS Y AVANCE FÍSICO EN LA CURVA ---------- */
+
+/* ---- Comprobante: un solo campo con tipo y letra. En la base se sigue guardando tipoComprobante + fiscal. ---- */
+const COMPROBANTES=[
+  ['FA','Factura A',false,FISCAL_DISCRIMINADO],['FB','Factura B',false,FISCAL_INCLUIDO],['FC','Factura C',false,FISCAL_C],
+  ['NF','Comprobante no fiscal',false,FISCAL_SIN],['NCA','Nota de crédito A',true,FISCAL_DISCRIMINADO],['NCC','Nota de crédito C',true,FISCAL_C],
+  /* solo para mostrar notas de crédito viejas que no tienen opción propia */
+  ['NCB','Nota de crédito B',true,FISCAL_INCLUIDO,true],['NCX','Nota de crédito sin factura',true,FISCAL_SIN,true] ];
+const compPorCodigo=c=>COMPROBANTES.find(x=>x[0]===c)||COMPROBANTES[0];
+function codigoComprobante(esNota,fiscal){ const x=COMPROBANTES.find(c=>c[2]===!!esNota&&c[3]===fiscal); return x?x[0]:(esNota?'NCA':'NF'); }
+function opcionesComprobante(sel){ sel.innerHTML=COMPROBANTES.map(c=>'<option value="'+c[0]+'"'+(c[4]?' hidden':'')+'>'+esc(c[1])+'</option>').join(''); }
+function esCodigoNC(c){ return String(c||'').indexOf('NC')===0; }
+
+/* Formulario de gasto: el comprobante manda sobre la condición fiscal (que queda oculta) */
+function alCambiarComprobanteForm(){
+  const c=compPorCodigo(document.getElementById('g-tipocomp').value);
+  document.getElementById('g-fiscal').value=c[3];
+  actualizarCamposFiscales(); actualizarTipoComprobanteForm();
+}
+/* Leer factura: idem con fa-fiscal */
+function alCambiarComprobanteFactura(){
+  const c=compPorCodigo(document.getElementById('fa-tipocomp').value);
+  const sf=document.getElementById('fa-fiscal'); if(sf) sf.value=c[3];
+  facturaFiscal=c[3];
+  actualizarTipoComprobanteFactura();
+}
+
+/* ---- Socios y aportes: "Aportes realizados" con filtros y "Ver más" ---- */
+const AR_PASO=25;
+let AR_FILTRO={limite:AR_PASO};
+/* El id de cada registro guarda el momento de la carga ('r' + Date.now() en base 36) */
+function momentoDeId(id){ const m=/^r([0-9a-z]{8})/.exec(String(id||'')); return m?parseInt(m[1],36):0; }
+function filasAportesRealizados(){
+  const filas=Store.aportes.map(a=>({clase:'aporte',id:a.id,fecha:a.fecha||'',socio:a.socio,origen:a.marcaton?'marcaton':'fondo',ars:Number(a.montoARS)||0,usd:Number(a.montoUSD)||0,obj:a}))
+    .concat(Store.gastos.filter(g=>g.financia&&g.financia!==FONDO).map(g=>({clase:'gasto',id:g.id,fecha:g.fecha||'',socio:g.financia,origen:'gasto',ars:Number(g.montoARS)||0,usd:Number(g.montoUSD)||0,obj:g})));
+  return filas.sort((a,b)=>b.fecha.localeCompare(a.fecha)||momentoDeId(b.id)-momentoDeId(a.id));
+}
+function leerFiltroAportes(){
+  const v=id=>{ const e=document.getElementById(id); return e?e.value:''; };
+  AR_FILTRO=Object.assign(AR_FILTRO,{socio:v('ar-socio'),origen:v('ar-origen'),desde:v('ar-desde'),hasta:v('ar-hasta'),
+    usdMin:v('ar-usdmin'),usdMax:v('ar-usdmax'),arsMin:v('ar-arsmin'),arsMax:v('ar-arsmax')});
+}
+function pasaFiltroAportes(f){
+  const F=AR_FILTRO, num=x=>x===''||x==null?null:Number(x);
+  if(F.socio&&f.socio!==F.socio) return false;
+  if(F.origen==='fondo'&&f.clase!=='aporte') return false;
+  if(F.origen==='marcaton'&&f.origen!=='marcaton') return false;
+  if(F.origen==='gasto'&&f.clase!=='gasto') return false;
+  if(F.desde&&f.fecha<F.desde) return false;
+  if(F.hasta&&f.fecha>F.hasta) return false;
+  const uMin=num(F.usdMin),uMax=num(F.usdMax),pMin=num(F.arsMin),pMax=num(F.arsMax);
+  if(uMin!==null&&f.usd<uMin) return false; if(uMax!==null&&f.usd>uMax) return false;
+  if(pMin!==null&&f.ars<pMin) return false; if(pMax!==null&&f.ars>pMax) return false;
+  return true;
+}
+function prepararFiltrosAportes(){
+  const s=document.getElementById('ar-socio'); if(!s) return;
+  const actual=s.value;
+  s.innerHTML='<option value="">Todos</option>'+SOCIOS.map(x=>'<option'+(x===actual?' selected':'')+'>'+esc(x)+'</option>').join('');
+  if(s.dataset.listo) return; s.dataset.listo='1';
+  document.querySelectorAll('#ar-filtros input, #ar-filtros select').forEach(el=>el.addEventListener(el.tagName==='SELECT'||el.type==='date'?'change':'input',()=>{ leerFiltroAportes(); AR_FILTRO.limite=AR_PASO; renderTablaAportesRealizados(); }));
+  document.getElementById('ar-limpiar').addEventListener('click',()=>{ document.querySelectorAll('#ar-filtros input, #ar-filtros select').forEach(el=>el.value=''); AR_FILTRO={limite:AR_PASO}; renderTablaAportesRealizados(); });
+}
+function renderTablaAportesRealizados(){
+  const det=document.getElementById('tabla-aportes'); if(!det) return;
+  prepararFiltrosAportes();
+  const todas=filasAportesRealizados();
+  if(!todas.length){ det.innerHTML='<div class="empty"><strong>Sin movimientos de socios</strong>Registrá un aporte al fondo, o cargá un gasto indicando qué socio lo pagó.</div>'; return; }
+  const filas=todas.filter(pasaFiltroAportes), vis=filas.slice(0,AR_FILTRO.limite||AR_PASO);
+  const tARS=filas.reduce((s,f)=>s+f.ars,0), tUSD=filas.reduce((s,f)=>s+f.usd,0);
+  let h='<table><thead><tr><th>Fecha</th><th>Socio</th><th>Origen</th><th class="money">Pesos</th><th class="money">USD</th><th></th></tr></thead><tbody>';
+  if(!filas.length) h+='<tr><td colspan="6" style="text-align:center;color:var(--n-500);padding:18px;">Ningún movimiento coincide con los filtros.</td></tr>';
+  vis.forEach(f=>{ const a=f.obj;
+    if(f.clase==='aporte') h+='<tr><td>'+fmtFecha(a.fecha)+'</td><td><span class="tag socio">'+esc(a.socio)+'</span></td><td><span class="tag verde">Aporte al fondo</span>'+(a.marcaton?' <span class="tag marron">MARCATON</span>':'')+'</td>'
+      +'<td class="money" style="font-weight:400;">'+fmtARS(a.montoARS||0,2)+(a.marcaton&&a.montoBrutoARS?'<div style="font-size:11px;color:var(--n-500);">pagado '+fmtARS(a.montoBrutoARS,2)+'</div>':'')+'</td>'
+      +'<td class="money">'+fmtUSD(a.montoUSD||0)+'</td>'
+      +'<td style="text-align:right;white-space:nowrap;"><button class="btn btn-ghost btn-sm" data-aedit="'+esc(a.id)+'">Editar</button><button class="btn btn-ghost btn-sm" data-adel="'+esc(a.id)+'" style="color:#9E2B25;">Borrar</button></td></tr>';
+    else h+='<tr><td>'+fmtFecha(a.fecha)+'</td><td><span class="tag socio">'+esc(a.financia)+'</span></td><td><span class="tag marron">Pagó '+esc(a.rubro)+'</span></td><td class="money" style="font-weight:400;">'+fmtARS(a.montoARS||0,2)+'</td><td class="money">'+fmtUSD(a.montoUSD||0)+'</td>'
+      +'<td style="text-align:right;"><button class="btn btn-ghost btn-sm" data-gedit="'+esc(a.id)+'">Ver gasto</button></td></tr>'; });
+  h+='</tbody>'+(filas.length?'<tfoot><tr><td colspan="3"><strong>Total</strong> · '+filas.length+' movimiento(s)'+(filas.length<todas.length?' filtrados de '+todas.length:'')+'</td><td class="money">'+fmtARS(tARS,2)+'</td><td class="money">'+fmtUSD(tUSD)+'</td><td></td></tr></tfoot>':'')+'</table>';
+  if(filas.length>vis.length) h+='<div class="ar-mas"><button type="button" class="btn btn-sm" id="ar-mas">Ver más ▾ <span>(quedan '+(filas.length-vis.length)+')</span></button></div>';
+  det.innerHTML=h;
+  det.querySelectorAll('[data-aedit]').forEach(b=>b.addEventListener('click',()=>editarAporte(b.dataset.aedit)));
+  det.querySelectorAll('[data-gedit]').forEach(b=>b.addEventListener('click',()=>editarGasto(b.dataset.gedit)));
+  det.querySelectorAll('[data-adel]').forEach(b=>b.addEventListener('click',()=>confirmarBorrado(b,()=>{
+    const a=Store.aportes.find(x=>x.id===b.dataset.adel); if(!a) return;
+    Store.mandarAPapelera('aporte',a); Store.borrarAporte(b.dataset.adel); toast('Aporte borrado'); renderTodo(); })));
+  const mas=document.getElementById('ar-mas'); if(mas) mas.addEventListener('click',()=>{ AR_FILTRO.limite=(AR_FILTRO.limite||AR_PASO)+AR_PASO; renderTablaAportesRealizados(); });
+}
+
+/* ---- Avance físico en el tiempo (para la curva de inversión) ----
+   Misma lógica que memoAvance() pero solo con los certificados hasta una fecha.
+   En los rubros sin ítems, el avance manual del presupuesto según su historial (avanceHist). */
+function fechaCert(c){ return String(c.fecha||c.aprobadoEl||'').slice(0,10); }
+function avancePorRubroHasta(corte){
+  const porItem={}; Store.items.forEach(it=>{ porItem[it.id]=estadoVacio(); });
+  certsAprobados().filter(c=>fechaCert(c)&&fechaCert(c)<=corte).forEach(c=>(c.renglones||[]).forEach(r=>{ const it=itemPorId(r.itemId); if(it&&porItem[it.id]) recorrerItem(porItem[it.id],it,c,r); }));
+  const grupos={}; itemsActivos().forEach(it=>{ if(it.rubro) (grupos[it.rubro]=grupos[it.rubro]||[]).push(it); });
+  const porRubro={};
+  Object.keys(grupos).forEach(r=>{ const its=grupos[r];
+    const peso=i=>Number(i.moPresupUSD)>0?Number(i.moPresupUSD):0;
+    let W=its.reduce((s,i)=>s+peso(i),0); const iguales=W<=0; if(iguales) W=its.length;
+    porRubro[r]=its.reduce((s,i)=>s+(iguales?1:peso(i))*porItem[i.id].pct,0)/W*100; });
+  return porRubro;
+}
+function avanceManualHasta(p,corte){
+  const h=Array.isArray(p.avanceHist)?p.avanceHist.filter(x=>x&&x.fecha&&x.fecha<=corte).sort((a,b)=>a.fecha.localeCompare(b.fecha)):null;
+  if(Array.isArray(p.avanceHist)) return h.length?Number(h[h.length-1].avance)||0:0;
+  /* sin historial: el avance cargado cuenta desde el mes actual */
+  return corte.slice(0,7)>=hoyISO().slice(0,7)?(Number(p.avance)||0):0;
+}
+/* Avance físico global a una fecha, ponderado por el objetivo de cada rubro (igual que el tablero) */
+function avanceFisicoHasta(corte){
+  const auto=avancePorRubroHasta(corte); let W=0,ac=0;
+  Store.presupuesto.forEach(p=>{ const w=objetivoRubro(p)||0; if(w<=0) return; W+=w;
+    ac+=w*(auto[p.rubro]!==undefined?auto[p.rubro]:avanceManualHasta(p,corte)); });
+  return W?ac/W:0;
+}
+function finDeMes(ym){ const [y,m]=ym.split('-').map(Number); const d=new Date(Date.UTC(y,m,0)); return d.toISOString().slice(0,10); }
+/* Historial del avance manual: lo que ya estaba cargado queda ubicado en el mes en que se instala la 7.9 */
+let HIST_AVANCE_REVISADO=false;
+function revisarHistAvance(){
+  if(HIST_AVANCE_REVISADO||!puedeAdministrar()) return;
+  const L=Store._listo||{}; if(!L.presupuesto||!L.general) return;
+  HIST_AVANCE_REVISADO=true;
+  if(Store.config.histAvanceIniciado) return;
+  const hoy=hoyISO();
+  /* en un solo lote, para no disparar una actualización por rubro */
+  const ops=Store.presupuesto.filter(p=>!Array.isArray(p.avanceHist)&&Number(p.avance)>0)
+    .map(p=>opSet('presupuesto',Object.assign({},p,{avanceHist:[{fecha:hoy,avance:Number(p.avance)||0}]})));
+  Promise.resolve(ops.length?escribirOps(ops):null).then(()=>{ Store.config.histAvanceIniciado=hoy; Store.guardarConfig(); })
+    .catch(e=>{ HIST_AVANCE_REVISADO=false; console.warn('Historial de avance',e); });
+}
+/* Historial del avance manual de un rubro: una entrada por día en que cambia */
+function historialAvance(p,prev){
+  const nuevo=Number(p.avance)||0, hoy=hoyISO();
+  let h=prev&&Array.isArray(prev.avanceHist)?prev.avanceHist.slice():(Array.isArray(p.avanceHist)?p.avanceHist.slice():null);
+  const ant=prev?(Number(prev.avance)||0):0;
+  if(prev&&prev!==p&&nuevo!==ant){ if(!h) h=ant>0?[{fecha:hoy,avance:ant}]:[]; h=h.filter(x=>x.fecha!==hoy); h.push({fecha:hoy,avance:nuevo}); }
+  else if(!prev&&nuevo>0&&!h) h=[{fecha:hoy,avance:nuevo}];
+  if(h) p.avanceHist=h;
 }
 
 /* ---------- PLANTILLAS Y CARGA MASIVA ---------- */
@@ -5834,7 +6022,8 @@ function volcarConfig(){
 /* ---------- NAVEGACIÓN ---------- */
 function menuAbrir(){ document.getElementById('sidebar').classList.add('abierto'); document.getElementById('velo').classList.add('visible'); }
 function menuCerrar(){ document.getElementById('sidebar').classList.remove('abierto'); document.getElementById('velo').classList.remove('visible'); }
-function irA(v,sub){ if(!puedeSalirDeVista(v)) return; if(sub) mostrarSub(v,sub); document.querySelectorAll('.nav-btn').forEach(b=>b.classList.toggle('active',b.dataset.view===v));
+function irA(v,sub){ if(v==='facturas'||v==='rapida'){ sub=sub||(v==='facturas'?'factura':'rapida'); v='gastos'; }
+  if(!puedeSalirDeVista(v)) return; if(sub) mostrarSub(v,sub); document.querySelectorAll('.nav-btn').forEach(b=>b.classList.toggle('active',b.dataset.view===v));
   document.querySelectorAll('.view').forEach(x=>x.classList.remove('active'));
   const el=document.getElementById('view-'+v); if(el)el.classList.add('active');
   if(v==='modelo3d'){ abrirVisor3D(); requestAnimationFrame(ajustarAltoVisor3D); }
@@ -5842,7 +6031,7 @@ function irA(v,sub){ if(!puedeSalirDeVista(v)) return; if(sub) mostrarSub(v,sub)
 function renderTodo(){ invalidarAvance(); actualizarProveedores(); renderDashboard(); renderMacro(); renderSocios(); renderMarcaton(); renderTablaGastos(); renderPresupuesto();
   renderProveedoresABM(); renderAvisoLineaBase(); renderDesvioLineaBase(); renderCurva(); renderAnalisis(); renderIVA(); renderProyeccion(); renderAbaucan();
   renderFinanciero(); renderFinSocios(); renderFinMatriz(); renderPapelera(); renderAvisoHonorarios(); renderEstadoTasa(); volcarConfig(); renderEstadoDolar(); renderEstadoIA(); renderEstadoFirebase();
-  renderAvisoRespaldo(); renderPanelRespaldo(); renderComputo(); renderCertificados(); renderCfgCertificados(); avisoCertGasto(); renderPanelPerc(); renderUsuarios(); renderModelo3dCfg(); actualizarContadoresSub(); revisarNumeracion(); revisarUsuariosIniciales(); }
+  renderAvisoRespaldo(); renderPanelRespaldo(); renderComputo(); renderCertificados(); renderCfgCertificados(); avisoCertGasto(); renderPanelPerc(); renderUsuarios(); renderModelo3dCfg(); actualizarContadoresSub(); revisarNumeracion(); revisarUsuariosIniciales(); revisarHistAvance(); }
 
 /* ---------- ARRANQUE ---------- */
 function armarUI(){
@@ -5853,6 +6042,7 @@ function armarUI(){
   poblarSelect(document.getElementById('g-financia'),FINANCIA_OPC);
   poblarSelect(document.getElementById('g-unidad'),UNIDADES);
   poblarSelect(document.getElementById('g-fiscal'),CONDICIONES_FISCALES);
+  opcionesComprobante(document.getElementById('g-tipocomp')); opcionesComprobante(document.getElementById('fa-tipocomp'));
   const selAli=document.getElementById('g-alicuota');
   selAli.innerHTML=ALICUOTAS.map(a=>'<option value="'+a+'">'+String(a).replace('.',',')+'%</option>').join('');
   poblarRubrosAgrupados(document.getElementById('p-rubro'),'Elegí un rubro');
